@@ -69,6 +69,29 @@
     <p>A list with <code>train</code>, <code>val</code>, <code>train_idx</code>, and <code>val_idx</code>.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Create strictly subject-disjoint train/validation splits for network validation</span></span></span>
+<span class="r-in"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">140L</span>, P <span class="op">=</span> <span class="fl">18L</span>, family <span class="op">=</span> <span class="st">"pln"</span>, graph <span class="op">=</span> <span class="st">"band"</span>,</span></span>
+<span class="r-in"><span>  Q <span class="op">=</span> <span class="fl">2L</span>, seed <span class="op">=</span> <span class="fl">21L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">sp</span> <span class="op">&lt;-</span> <span class="fu">split_net_data</span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">X</span>, frac_train <span class="op">=</span> <span class="fl">0.70</span>, seed <span class="op">=</span> <span class="fl">21L</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Confirm zero subject overlap between training and held-out validation sets</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">intersect</a></span><span class="op">(</span><span class="va">sp</span><span class="op">$</span><span class="va">train_idx</span>, <span class="va">sp</span><span class="op">$</span><span class="va">val_idx</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">sp</span><span class="op">$</span><span class="va">train</span><span class="op">$</span><span class="va">Y</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 98 18</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">sp</span><span class="op">$</span><span class="va">val</span><span class="op">$</span><span class="va">Y</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 42 18</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">sp</span><span class="op">$</span><span class="va">train</span><span class="op">$</span><span class="va">X</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 98  2</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">sp</span><span class="op">$</span><span class="va">val</span><span class="op">$</span><span class="va">X</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 42  2</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

@@ -53,6 +53,51 @@
 <p>Authors:</p><ul><li><p>Tom Wenseleers <a href="mailto:tom.wenseleers@kuleuven.be">tom.wenseleers@kuleuven.be</a></p></li>
 </ul></div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoNet/">autoNet</a></span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Quickstart: 16S gut microbiome Poisson-LogNormal co-occurrence network</span></span></span>
+<span class="r-in"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">120L</span>, P <span class="op">=</span> <span class="fl">18L</span>, family <span class="op">=</span> <span class="st">"pln"</span>, graph <span class="op">=</span> <span class="st">"hub"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.45</span>, Q <span class="op">=</span> <span class="fl">1L</span>, lib_size_sd <span class="op">=</span> <span class="fl">0.5</span>, seed <span class="op">=</span> <span class="fl">101L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">Y</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Taxon_"</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%02d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">X</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">X</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"HostDiet"</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Single-pass Fisher-calibrated L0 sparse PLN network (no StARS / CV grid)</span></span></span>
+<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="pln_net.html">pln_net</a></span><span class="op">(</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">X</span>, offset <span class="op">=</span> <span class="st">"log_total"</span>, max_em <span class="op">=</span> <span class="fl">8L</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> autoNet sparse graphical model (family = 'pln')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Samples: 120 | Nodes: 18 | Covariates: 1 | Latent confounders: 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Selected edges: 9 (density 5.88%, mean deg 1.00)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Converged: TRUE (8 iters, 0.03s) | Log-likelihood: -7234.45</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Identify keystone hub taxa and inspect debiased partial-correlation 95% CIs</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="network_metrics.html">network_metrics</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">$</span><span class="va">hubs</span>, <span class="fl">5L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       node degree</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 Taxon_02      3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 Taxon_10      3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 Taxon_17      3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 Taxon_01      1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 Taxon_03      1</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"pcor"</span>, edges_only <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="fl">5L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      node1    node2 selected estimate_sparse estimate_debiased         se</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 Taxon_01 Taxon_02     TRUE       0.3659064         0.3847606 0.10127474</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 Taxon_02 Taxon_03     TRUE       0.3173538         0.3474584 0.09804751</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 Taxon_02 Taxon_04     TRUE      -0.5330687        -0.5459570 0.09750458</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 Taxon_08 Taxon_10     TRUE      -0.5780791        -0.5990766 0.09936384</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 Taxon_09 Taxon_10     TRUE       0.3995057         0.4851787 0.09356038</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        lower      upper         z      p_value</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  0.1862658  0.5832555  3.799177 1.451776e-04</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  0.1552888  0.5396280  3.543776 3.944405e-04</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 -0.7370625 -0.3548516 -5.599296 2.152239e-08</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 -0.7938261 -0.4043270 -6.029120 1.648545e-09</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  0.3018037  0.6685536  5.185728 2.151727e-07</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

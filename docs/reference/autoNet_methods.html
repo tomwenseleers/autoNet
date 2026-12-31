@@ -61,6 +61,46 @@
 
 </dl></div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Fit a sparse gene-regulatory Gaussian graphical model and inspect print() &amp; summary()</span></span></span>
+<span class="r-in"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">150L</span>, P <span class="op">=</span> <span class="fl">24L</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, graph <span class="op">=</span> <span class="st">"hub"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.45</span>, Q <span class="op">=</span> <span class="fl">1L</span>, seed <span class="op">=</span> <span class="fl">31L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">Y</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Gene"</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%02d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="gnet.html">gnet</a></span><span class="op">(</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, X <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">X</span>, ic <span class="op">=</span> <span class="st">"support"</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Concise network fit summary (samples, nodes, density, convergence, log-likelihood)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> autoNet sparse graphical model (family = 'gaussian')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Samples: 150 | Nodes: 24 | Covariates: 1 | Latent confounders: 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Selected edges: 12 (density 4.35%, mean deg 1.00)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Converged: TRUE (2 iters, 0.00s) | Log-likelihood: -4133.20</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Detailed summary including top connected hub genes</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> autoNet sparse graphical model (family = 'gaussian')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Samples: 150 | Nodes: 24 | Covariates: 1 | Latent confounders: 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Selected edges: 12 (density 4.35%, mean deg 1.00)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Converged: TRUE (2 iters, 0.00s) | Log-likelihood: -4133.20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Top connected hub nodes:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    node degree</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene09      4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene16      3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene23      3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene02      2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene01      1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene04      1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene07      1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene08      1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene10      1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Gene11      1</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

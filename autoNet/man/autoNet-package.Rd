@@ -8,6 +8,27 @@
 \description{
 Fast R/C++17 OpenMP framework for frequentist sparse graphical model estimation across Gaussian, Bernoulli (Ising), Poisson, Negative Binomial, and multivariate Poisson-LogNormal (PLN) / Zero-Inflated PLN count networks with covariates and library-size offsets. Replaces costly stability-selection (StARS) and cross-validation regularisation grids with single-pass Fisher-calibrated L0 sparse precision and neighbourhood selection, exact C++17 OpenMP Laplace/Newton posterior inference for PLN latent Gaussian layers, automatic low-rank latent confounder adjustment (sparse-plus-low-rank precision decomposition), exact constrained SPD precision refitting, debiased partial-correlation 95% confidence intervals, and subject-disjoint Universal Inference and paired predictive validation.
 }
+\examples{
+library(autoNet)
+
+# Quickstart: 16S gut microbiome Poisson-LogNormal co-occurrence network
+sim <- sim_net(
+  N = 120L, P = 18L, family = "pln", graph = "hub",
+  edge_strength = 0.45, Q = 1L, lib_size_sd = 0.5, seed = 101L
+)
+Y <- sim$Y
+colnames(Y) <- paste0("Taxon_", sprintf("\%02d", seq_len(ncol(Y))))
+X <- sim$X
+colnames(X) <- "HostDiet"
+
+# Single-pass Fisher-calibrated L0 sparse PLN network (no StARS / CV grid)
+fit <- pln_net(Y, X = X, offset = "log_total", max_em = 8L, ncores = 1L)
+fit
+
+# Identify keystone hub taxa and inspect debiased partial-correlation 95\% CIs
+head(network_metrics(fit)$hubs, 5L)
+head(confint(fit, parm = "pcor", edges_only = TRUE), 5L)
+}
 \seealso{
 Useful links:
 \itemize{

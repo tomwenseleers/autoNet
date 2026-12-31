@@ -45,6 +45,7 @@
 #'   \code{adj}, constrained SPD precision \code{Omega}, partial correlation matrix
 #'   \code{pcor}, debiased precision & sandwich SEs, regression coefficients \code{B},
 #'   latent scores \code{Z_hat} (for PLN), log-likelihood, and convergence diagnostics.
+#' @example examples/gnet.R
 #' @export
 gnet <- function(Y,
                  family = c("pln", "gaussian", "zipln", "binomial", "poisson"),
@@ -434,6 +435,7 @@ gnet <- function(Y,
 #' @param Y Count matrix (\eqn{N \times P}).
 #' @param ... Additional arguments passed to \code{\link{gnet}} with \code{family = "pln"}.
 #' @return An \code{"autoNet"} object.
+#' @example examples/pln_net.R
 #' @export
 pln_net <- function(Y, ...) {
   gnet(Y, family = "pln", ...)

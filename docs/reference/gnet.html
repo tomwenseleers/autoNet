@@ -175,6 +175,64 @@ internally for exact null-model refitting in <code><a href="validate_net.html">v
   latent scores <code>Z_hat</code> (for PLN), log-likelihood, and convergence diagnostics.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># 1. Microbiome Poisson-LogNormal (PLN) count network with library-size offsets</span></span></span>
+<span class="r-in"><span><span class="va">sim_pln</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">140L</span>, P <span class="op">=</span> <span class="fl">18L</span>, family <span class="op">=</span> <span class="st">"pln"</span>, graph <span class="op">=</span> <span class="st">"band"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.45</span>, Q <span class="op">=</span> <span class="fl">1L</span>, lib_size_sd <span class="op">=</span> <span class="fl">0.5</span>, seed <span class="op">=</span> <span class="fl">42L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_pln</span> <span class="op">&lt;-</span> <span class="fu">gnet</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">sim_pln</span><span class="op">$</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"pln"</span>, X <span class="op">=</span> <span class="va">sim_pln</span><span class="op">$</span><span class="va">X</span>, offset <span class="op">=</span> <span class="st">"log_total"</span>,</span></span>
+<span class="r-in"><span>  ic <span class="op">=</span> <span class="st">"support"</span>, max_em <span class="op">=</span> <span class="fl">15L</span>, ncores <span class="op">=</span> <span class="fl">1L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_pln</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> autoNet sparse graphical model (family = 'pln')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Samples: 140 | Nodes: 18 | Covariates: 1 | Latent confounders: 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Selected edges: 15 (density 9.80%, mean deg 1.67)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Converged: TRUE (9 iters, 0.02s) | Log-likelihood: -8313.79</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Compare recovered sparse edges against the ground-truth banded network</span></span></span>
+<span class="r-in"><span><span class="va">ut</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lower.tri.html" class="external-link">upper.tri</a></span><span class="op">(</span><span class="va">sim_pln</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">tp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">fit_pln</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut</span><span class="op">]</span> <span class="op">==</span> <span class="fl">1L</span> <span class="op">&amp;</span> <span class="va">sim_pln</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut</span><span class="op">]</span> <span class="op">==</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">fit_pln</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut</span><span class="op">]</span> <span class="op">==</span> <span class="fl">1L</span> <span class="op">&amp;</span> <span class="va">sim_pln</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut</span><span class="op">]</span> <span class="op">==</span> <span class="fl">0L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>true_edges <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">sim_pln</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut</span><span class="op">]</span><span class="op">)</span>, TP <span class="op">=</span> <span class="va">tp</span>, FP <span class="op">=</span> <span class="va">fp</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> true_edges         TP         FP </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         17         15          0 </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># 2. Gene expression Gaussian graphical model with unobserved latent confounders</span></span></span>
+<span class="r-in"><span><span class="va">sim_conf</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">160L</span>, P <span class="op">=</span> <span class="fl">24L</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, graph <span class="op">=</span> <span class="st">"hub"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.45</span>, Q <span class="op">=</span> <span class="fl">0L</span>, n_latent <span class="op">=</span> <span class="fl">2L</span>, latent_sd <span class="op">=</span> <span class="fl">0.75</span>, seed <span class="op">=</span> <span class="fl">11L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_naive</span> <span class="op">&lt;-</span> <span class="fu">gnet</span><span class="op">(</span><span class="va">sim_conf</span><span class="op">$</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, n_latent <span class="op">=</span> <span class="fl">0L</span>, compute_ci <span class="op">=</span> <span class="cn">FALSE</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_deconf</span> <span class="op">&lt;-</span> <span class="fu">gnet</span><span class="op">(</span><span class="va">sim_conf</span><span class="op">$</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, n_latent <span class="op">=</span> <span class="st">"auto"</span>, compute_ci <span class="op">=</span> <span class="cn">FALSE</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">ut2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lower.tri.html" class="external-link">upper.tri</a></span><span class="op">(</span><span class="va">sim_conf</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  detected_latent <span class="op">=</span> <span class="va">fit_deconf</span><span class="op">$</span><span class="va">n_latent</span>,</span></span>
+<span class="r-in"><span>  naive_FP <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">fit_naive</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut2</span><span class="op">]</span> <span class="op">==</span> <span class="fl">1L</span> <span class="op">&amp;</span> <span class="va">sim_conf</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut2</span><span class="op">]</span> <span class="op">==</span> <span class="fl">0L</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  deconf_FP <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">fit_deconf</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut2</span><span class="op">]</span> <span class="op">==</span> <span class="fl">1L</span> <span class="op">&amp;</span> <span class="va">sim_conf</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">adj</span><span class="op">[</span><span class="va">ut2</span><span class="op">]</span> <span class="op">==</span> <span class="fl">0L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> detected_latent        naive_FP       deconf_FP </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>               2              11               0 </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># 3. Binary presence/absence Ising graphical model (e.g. somatic co-mutations)</span></span></span>
+<span class="r-in"><span><span class="va">sim_bin</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">320L</span>, P <span class="op">=</span> <span class="fl">12L</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, graph <span class="op">=</span> <span class="st">"band"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.80</span>, Q <span class="op">=</span> <span class="fl">0L</span>, seed <span class="op">=</span> <span class="fl">7L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_ising</span> <span class="op">&lt;-</span> <span class="fu">gnet</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">sim_bin</span><span class="op">$</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"binomial"</span>,</span></span>
+<span class="r-in"><span>  ic <span class="op">=</span> <span class="st">"prediction"</span>, ebic_gamma <span class="op">=</span> <span class="fl">0.1</span>, sym_rule <span class="op">=</span> <span class="st">"or"</span>, ncores <span class="op">=</span> <span class="fl">1L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_ising</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> autoNet sparse graphical model (family = 'binomial')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Samples: 320 | Nodes: 12 | Covariates: 0 | Latent confounders: 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Selected edges: 6 (density 9.09%, mean deg 1.00)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Converged: TRUE (1 iters, 0.02s) | Log-likelihood: NA</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

@@ -20,6 +20,7 @@
 #'
 #' @return A list with \code{Y}, \code{X}, \code{offset}, and \code{truth}
 #'   (\code{adj}, \code{Omega}, \code{pcor}, \code{B}, \code{Z}).
+#' @example examples/sim_net.R
 #' @export
 sim_net <- function(N = 300L, P = 50L,
                     family = c("pln", "gaussian", "zipln", "binomial"),

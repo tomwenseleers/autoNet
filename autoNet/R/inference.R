@@ -16,6 +16,7 @@
 #' @return A data frame with columns \code{node1}, \code{node2}, \code{selected},
 #'   \code{estimate_sparse}, \code{estimate_debiased}, \code{se}, \code{lower},
 #'   \code{upper}, \code{z}, and \code{p_value}.
+#' @example examples/confint.autoNet.R
 #' @export
 confint.autoNet <- function(object, parm = c("pcor", "omega"),
                             level = 0.95, type = c("sandwich", "observed"),
@@ -74,6 +75,7 @@ confint.autoNet <- function(object, parm = c("pcor", "omega"),
 #' @param frac_train Fraction of subjects assigned to training (default \code{0.70}).
 #' @param seed Optional random seed.
 #' @return A list with \code{train}, \code{val}, \code{train_idx}, and \code{val_idx}.
+#' @example examples/split_net_data.R
 #' @export
 split_net_data <- function(Y, X = NULL, frac_train = 0.70, seed = NULL) {
   if (!is.null(seed)) set.seed(seed)
@@ -108,6 +110,7 @@ split_net_data <- function(Y, X = NULL, frac_train = 0.70, seed = NULL) {
 #'
 #' @return A one-row data frame with \code{test}, \code{null_mode}, \code{n_edges},
 #'   \code{delta_ll}, \code{t_stat}, \code{log_e}, \code{p_value}, and \code{confirmed}.
+#' @example examples/validate_net.R
 #' @export
 validate_net <- function(object, val_data, train_data = NULL,
                          null_mode = c("train_refit", "refit"),
@@ -195,6 +198,7 @@ validate_net <- function(object, val_data, train_data = NULL,
 #' @param object An \code{"autoNet"} object.
 #' @return A list with \code{n_nodes}, \code{n_edges}, \code{density},
 #'   \code{mean_degree}, \code{max_degree}, \code{degree}, and \code{hubs}.
+#' @example examples/network_metrics.R
 #' @export
 network_metrics <- function(object) {
   stopifnot(inherits(object, "autoNet"))

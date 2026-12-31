@@ -1,4 +1,5 @@
 #' @keywords internal
+#' @example examples/autoNet-package.R
 "_PACKAGE"
 
 #' @useDynLib autoNet, .registration = TRUE
@@ -10,6 +11,7 @@ NULL
 #' @param x,object An \code{"autoNet"} object.
 #' @param ... Unused.
 #' @name autoNet_methods
+#' @example examples/autoNet_methods.R
 #' @export
 print.autoNet <- function(x, ...) {
   cap_str <- if (isTRUE(x$max_deg_hit)) " [max_deg cap hit]" else ""
@@ -42,6 +44,7 @@ summary.autoNet <- function(object, ...) {
 #' @param top_nodes Maximum number of highest-degree nodes shown in heatmap/network (default \code{40L}).
 #' @param ... Unused.
 #' @return A \code{ggplot} object.
+#' @example examples/plot.autoNet.R
 #' @export
 plot.autoNet <- function(x, type = c("pcor", "network", "degree"), top_nodes = 40L, ...) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) {

@@ -100,6 +100,50 @@ Supports both exact finite-sample composite-null Universal Inference
   <code>delta_ll</code>, <code>t_stat</code>, <code>log_e</code>, <code>p_value</code>, and <code>confirmed</code>.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Subject-disjoint out-of-sample validation: true structured network vs. empty-graph null</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># 1. Structured microbiome PLN co-occurrence network</span></span></span>
+<span class="r-in"><span><span class="va">sim_sig</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">160L</span>, P <span class="op">=</span> <span class="fl">16L</span>, family <span class="op">=</span> <span class="st">"pln"</span>, graph <span class="op">=</span> <span class="st">"band"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.45</span>, Q <span class="op">=</span> <span class="fl">1L</span>, seed <span class="op">=</span> <span class="fl">14L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">sp_sig</span> <span class="op">&lt;-</span> <span class="fu"><a href="split_net_data.html">split_net_data</a></span><span class="op">(</span><span class="va">sim_sig</span><span class="op">$</span><span class="va">Y</span>, X <span class="op">=</span> <span class="va">sim_sig</span><span class="op">$</span><span class="va">X</span>, frac_train <span class="op">=</span> <span class="fl">0.70</span>, seed <span class="op">=</span> <span class="fl">14L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_sig</span> <span class="op">&lt;-</span> <span class="fu"><a href="gnet.html">gnet</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">sp_sig</span><span class="op">$</span><span class="va">train</span><span class="op">$</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"pln"</span>, X <span class="op">=</span> <span class="va">sp_sig</span><span class="op">$</span><span class="va">train</span><span class="op">$</span><span class="va">X</span>,</span></span>
+<span class="r-in"><span>  offset <span class="op">=</span> <span class="st">"log_total"</span>, compute_ci <span class="op">=</span> <span class="cn">FALSE</span>, max_em <span class="op">=</span> <span class="fl">8L</span>, ncores <span class="op">=</span> <span class="fl">1L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Paired subject-clustered predictive test (train_refit)</span></span></span>
+<span class="r-in"><span><span class="fu">validate_net</span><span class="op">(</span><span class="va">fit_sig</span>, val_data <span class="op">=</span> <span class="va">sp_sig</span><span class="op">$</span><span class="va">val</span>, train_data <span class="op">=</span> <span class="va">sp_sig</span><span class="op">$</span><span class="va">train</span>,</span></span>
+<span class="r-in"><span>             null_mode <span class="op">=</span> <span class="st">"train_refit"</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            test   null_mode n_edges delta_ll  t_stat log_e     p_value</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 network_edges train_refit      14 60.67799 4.93355    NA 5.26384e-06</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   confirmed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      TRUE</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Exact finite-sample composite-null Universal Inference e-value (refit)</span></span></span>
+<span class="r-in"><span><span class="fu">validate_net</span><span class="op">(</span><span class="va">fit_sig</span>, val_data <span class="op">=</span> <span class="va">sp_sig</span><span class="op">$</span><span class="va">val</span>, null_mode <span class="op">=</span> <span class="st">"refit"</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            test null_mode n_edges delta_ll t_stat    log_e      p_value</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 network_edges     refit      14 18.91184     NA 18.91184 6.119186e-09</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   confirmed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      TRUE</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># 2. Independent-nodes null check (empty graph -&gt; no spurious confirmation)</span></span></span>
+<span class="r-in"><span><span class="va">sim_null</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">160L</span>, P <span class="op">=</span> <span class="fl">16L</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, graph <span class="op">=</span> <span class="st">"empty"</span>,</span></span>
+<span class="r-in"><span>  Q <span class="op">=</span> <span class="fl">0L</span>, seed <span class="op">=</span> <span class="fl">14L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">sp_null</span> <span class="op">&lt;-</span> <span class="fu"><a href="split_net_data.html">split_net_data</a></span><span class="op">(</span><span class="va">sim_null</span><span class="op">$</span><span class="va">Y</span>, frac_train <span class="op">=</span> <span class="fl">0.70</span>, seed <span class="op">=</span> <span class="fl">14L</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit_null</span> <span class="op">&lt;-</span> <span class="fu"><a href="gnet.html">gnet</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">sp_null</span><span class="op">$</span><span class="va">train</span><span class="op">$</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, compute_ci <span class="op">=</span> <span class="cn">FALSE</span>, ncores <span class="op">=</span> <span class="fl">1L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">validate_net</span><span class="op">(</span><span class="va">fit_null</span>, val_data <span class="op">=</span> <span class="va">sp_null</span><span class="op">$</span><span class="va">val</span>, null_mode <span class="op">=</span> <span class="st">"refit"</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            test null_mode n_edges  delta_ll t_stat     log_e p_value confirmed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 network_edges     refit       0 -21.87279     NA -21.87279       1     FALSE</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

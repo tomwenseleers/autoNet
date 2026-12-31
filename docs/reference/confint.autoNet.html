@@ -95,6 +95,52 @@ or <code>"observed"</code> (asymptotic Fisher + Laplace).</p></dd>
   <code>upper</code>, <code>z</code>, and <code>p_value</code>.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Debiased partial-correlation and precision 95% CIs for a gene regulatory network</span></span></span>
+<span class="r-in"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="sim_net.html">sim_net</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  N <span class="op">=</span> <span class="fl">180L</span>, P <span class="op">=</span> <span class="fl">20L</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, graph <span class="op">=</span> <span class="st">"band"</span>,</span></span>
+<span class="r-in"><span>  edge_strength <span class="op">=</span> <span class="fl">0.45</span>, Q <span class="op">=</span> <span class="fl">1L</span>, seed <span class="op">=</span> <span class="fl">64L</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">Y</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"G"</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%02d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="gnet.html">gnet</a></span><span class="op">(</span><span class="va">Y</span>, family <span class="op">=</span> <span class="st">"gaussian"</span>, X <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">X</span>, compute_ci <span class="op">=</span> <span class="cn">TRUE</span>, ncores <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># 1. All-pairs debiased partial-correlation CIs (subject-clustered Huber-White sandwich)</span></span></span>
+<span class="r-in"><span><span class="va">ci_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"pcor"</span>, type <span class="op">=</span> <span class="st">"sandwich"</span>, edges_only <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ci_all</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">ci_all</span><span class="op">$</span><span class="va">p_value</span><span class="op">)</span>, <span class="op">]</span>, <span class="fl">6L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     node1 node2 selected estimate_sparse estimate_debiased         se</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36    G08   G09     TRUE      -0.4037712        -0.5294626 0.06052862</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15    G05   G06     TRUE       0.5319855         0.5568698 0.06943300</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 45    G09   G10     TRUE       0.4764364         0.5168593 0.07219468</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3     G02   G03     TRUE      -0.5425747        -0.5366377 0.07825070</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 190   G19   G20     TRUE       0.4474850         0.4654565 0.06948648</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28    G07   G08     TRUE       0.4248514         0.4699163 0.07551883</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>          lower      upper         z      p_value</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36  -0.6480965 -0.4108287 -8.747310 2.184990e-18</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15   0.4207836  0.6929560  8.020247 1.055325e-15</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 45   0.3753603  0.6583582  7.159243 8.112349e-13</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   -0.6900063 -0.3832692 -6.857929 6.986608e-12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 190  0.3292655  0.6016475  6.698518 2.105433e-11</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28   0.3219021  0.6179304  6.222505 4.892801e-10</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Check empirical 95% CI coverage against ground-truth partial correlations</span></span></span>
+<span class="r-in"><span><span class="va">true_pcor</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">pcor</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/lower.tri.html" class="external-link">upper.tri</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">truth</span><span class="op">$</span><span class="va">pcor</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">ci_all</span><span class="op">$</span><span class="va">lower</span> <span class="op">&lt;=</span> <span class="va">true_pcor</span> <span class="op">&amp;</span> <span class="va">true_pcor</span> <span class="op">&lt;=</span> <span class="va">ci_all</span><span class="op">$</span><span class="va">upper</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.9631579</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># 2. Selected edges only on the precision-matrix (Omega) scale with observed Fisher SEs</span></span></span>
+<span class="r-in"><span><span class="va">ci_om</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"omega"</span>, type <span class="op">=</span> <span class="st">"observed"</span>, edges_only <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ci_om</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"node1"</span>, <span class="st">"node2"</span>, <span class="st">"estimate_sparse"</span>, <span class="st">"estimate_debiased"</span>, <span class="st">"se"</span>, <span class="st">"p_value"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">5L</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   node1 node2 estimate_sparse estimate_debiased        se      p_value</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   G01   G02      -0.8222852        -0.8796078 0.1938320 5.679297e-06</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2   G02   G03       1.4356752         1.4199656 0.2243843 2.479176e-10</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   G03   G04      -0.8958754        -0.8755882 0.1811284 1.337665e-06</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   G04   G05       0.9442217         1.0993314 0.1928882 1.202874e-08</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   G05   G06      -1.3755159        -1.4398575 0.2182953 4.226371e-11</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 
