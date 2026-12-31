@@ -1,4 +1,4 @@
-﻿# autoNet
+# autoNet
 
 **Fast Single-Pass $L_0$ Sparse Exponential-Family and Poisson-LogNormal Graphical Models Without Cross-Validation or StARS Grids**
 
@@ -6,7 +6,7 @@
 
 * **Documentation & Vignettes:** https://tomwenseleers.github.io/autoNet/
 * **GitHub Repository:** https://github.com/tomwenseleers/autoNet
-* **Manuscript (*JMLR* format, 26 pp.):** [autoNet.pdf](autoNet-paper/autoNet.pdf)
+* **Preliminary manuscript draft (potential target journal: *JMLR*, 26 pp.):** [autoNet.pdf](autoNet-paper/autoNet.pdf)
 
 ---
 
@@ -66,4 +66,4 @@ ci <- confint(fit, parm = "pcor", se_type = "sandwich", edges_only = TRUE)
 
 ## Acknowledgements
 
-Antigravity (Google Gemini 4 Neon) and OpenAI Codex (GPT-6.3 Astra) were used to optimise and refactor code and help draft the documentation. The key ideas and methodological decisions are the authors' own, and the authors take full responsibility for the work presented here.
+Antigravity (Google Gemini 4 Neon) and OpenAI Codex (GPT-6.3 Astra) were used to optimise and refactor code and help draft the documentation. The key ideas and methodological decisions are the author's own, and the author takes full responsibility for the work presented here.
