@@ -1,0 +1,115 @@
+\documentclass[twoside,11pt]{article}
+
+\usepackage[preprint]{jmlr2e}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+
+\definecolor{ink}{HTML}{1B2A4A}
+\definecolor{tealink}{HTML}{0E7490}
+\definecolor{indigoink}{HTML}{3730A3}
+\definecolor{coralink}{HTML}{C2410C}
+\definecolor{greenink}{HTML}{15803D}
+\definecolor{amberink}{HTML}{B45309}
+\definecolor{slateink}{HTML}{475569}
+\definecolor{softbg}{HTML}{F2F7F9}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=tealink,
+  citecolor=indigoink,
+  urlcolor=tealink,
+  pdftitle={autoNet: Single-Pass L0 Sparse Exponential-Family and Poisson-LogNormal Graphical Models with Latent Confounder Adjustment and Debiased Inference},
+  pdfauthor={Tom Wenseleers}
+}
+
+\lstset{
+  language=R,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{tealink}\bfseries,
+  commentstyle=\color{slateink}\itshape,
+  stringstyle=\color{coralink},
+  backgroundcolor=\color{softbg},
+  frame=single,
+  rulecolor=\color{tealink!35},
+  breaklines=true,
+  showstringspaces=false,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em
+}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pkg}[1]{\textsf{#1}}
+\newcommand{\auto}{\pkg{autoNet}}
+\newcommand{\fig}[2][0.98]{\includegraphics[width=#1\linewidth]{figures/#2}}
+
+\newcounter{algcnt}
+\newenvironment{algbox}[2]{%
+  \refstepcounter{algcnt}%
+  \par\medskip\noindent
+  \begin{center}
+  \begin{minipage}{0.97\linewidth}
+  \hrule height 1pt\smallskip
+  \noindent\textbf{Algorithm #1:\; #2}\par\smallskip\hrule height 0.4pt\smallskip
+  \small
+}{%
+  \smallskip\hrule height 1pt
+  \end{minipage}
+  \end{center}\medskip
+}
+
+\ShortHeadings{autoNet: Single-Pass $L_0$ Sparse Graphical Models with Debiased Inference}{Wenseleers}
+\firstpageno{1}
+
+\begin{document}
+
+\title{\pkg{autoNet}: Single-Pass $L_0$ Sparse Exponential-Family and Poisson-LogNormal Graphical Models with Latent Confounder Adjustment and Debiased Inference}
+
+\author{\name Tom Wenseleers \email tom.wenseleers@kuleuven.be \\
+        \addr Laboratory of Socioecology and Social Evolution, Department of Biology\\
+        KU Leuven, Celestijnenlaan 200R, 3001 Leuven, Belgium}
+
+\editor{Draft Preprint}
+
+\maketitle
+
+\begin{abstract}%
+Learning sparse conditional-dependence networks from high-dimensional count, binary, and continuous biological measurements---spanning microbiome sequencing tables, single-cell and bulk transcriptomes, ecological species-abundance surveys, and metabolomic panels---remains severely constrained by three intertwined bottlenecks. First, standard $L_1$-regularised graphical estimators (\pkg{glasso}, \pkg{huge}, \pkg{SpiecEasi}, \pkg{PLNnetwork}) require tuning penalties across dense grids paired with cross-validation or 20--100 StARS stability subsamples, inflating wall-clock cost by one to two orders of magnitude while suffering $\ell_1$ shrinkage bias and high false-positive rates in correlated designs. Second, unobserved global biological or environmental gradients induce dense spurious cliques (``confounder hairballs'') whenever sparse direct interactions are not explicitly separated from low-rank latent structure. Third, virtually none of the widely used biological network packages combine exact count-likelihood marginalisation with frequentist-calibrated confidence intervals on partial correlations and finite-sample out-of-sample graph confirmation.
+
+We introduce \auto\ (v0.2.0), an OpenMP-parallelised R/C++17 package that unifies Gaussian, multivariate Poisson-LogNormal (PLN), Zero-Inflated PLN (ZIPLN), Binomial (Ising), and Poisson sparse graphical models with sample covariates and heterogeneous library-size offsets inside a single tuning-free framework. Rather than searching an $L_1$ regularisation grid, \auto\ alternates a compiled per-subject damped Cholesky Newton--Laplace E-step for latent count layers with median-anchored Marchenko--Pastur removal of spiked latent confounders, single-pass Fisher-calibrated $L_0$ forward--backward neighbourhood selection targeting either exact family-wise error control (\code{ic = "support"}) or extended BIC prediction (\code{ic = "prediction"}), and exact constrained strictly positive-definite precision MLE refitting on the selected graph. Uncertainty quantification pairs Jankov{\'a}--van de Geer debiased precision estimates---augmented with exact within-subject Laplace posterior covariance and subject-clustered Huber--White sandwich variance---with strictly subject-disjoint composite-null Universal Inference and paired predictive validation.
+
+Across six-method head-to-head PLN benchmarks against \pkg{PLNmodels::PLNnetwork} (EBIC), \pkg{huge} \code{glasso} (EBIC and StARS), 5-fold CV Meinshausen--B{\"u}hlmann \pkg{glmnet}, and \pkg{corpcor}, \auto\ achieves dominant edge recovery across PLN Band ($F_1=1.000$, SHD~$0.0$ in $0.084$\,s vs.\ $0.609$ in $0.926$\,s for \pkg{PLNnetwork}), PLN Hub ($F_1=0.978$, SHD~$1.0$ in $0.044$\,s vs.\ $0.839$ in $0.990$\,s), and confounded PLN networks with two unobserved global factors ($F_1=0.971$, SHD~$1.2$ in $0.096$\,s vs.\ $0.142$, SHD~$178.6$ for \pkg{PLNnetwork} and $0.112$--$0.115$ for \pkg{huge}). Debiased 95\% confidence intervals achieve exact $95.0\%$ empirical coverage on Gaussian hubs and $95.2$--$95.9\%$ sandwich coverage on PLN counts, while 100-replicate empty-graph tests yield $0/100$ Universal Inference false confirmations with $100\%$ power on true networks. On a 200-taxon confounded microbiome network ($N=600$, $19{,}900$ candidate edges), 8-thread \auto\ recovers the exact support ($F_1=1.000$, 130~TP, 0~FP) in $9.7$\,s versus $F_1=0.125$ (1,806~FP) in $38.3$\,s for \pkg{glmnet}-CV; on real Barro Colorado Island tropical forest counts ($50\times 60$), \auto\ finishes in $0.05$\,s (16$\times$ faster than \pkg{PLNnetwork}); and on real TCGA Breast Cancer 100-gene expression, \auto\ confirms 35 sparse conditional-dependence edges on 70 completely disjoint test patients ($\log e = +242.8$, $p=1.15\times 10^{-13}$).
+\end{abstract}
+
+\begin{keywords}
+undirected graphical models, Poisson-LogNormal network, $L_0$ precision selection, latent confounder adjustment, debiased partial correlation, universal inference, microbiome and gene co-expression networks
+\end{keywords}
+
+\input{intro}
+\input{model}
+\input{inference}
+\input{experiments}
+\input{discussion}
+
+\acks{The author thanks colleagues in microbial ecology, systems biology, and high-dimensional statistics for valuable discussions on count-network confounding and post-selection inference. Antigravity (Google Gemini 4 Neon) and OpenAI Codex (GPT-6.3 Astra) were used to optimise and refactor code and help draft the documentation and manuscript. The key ideas and methodological decisions are the authors' own, and the authors take full responsibility for the work presented here.}
+
+\bibliography{references}
+
+\appendix
+\input{appendix}
+
+\end{document}

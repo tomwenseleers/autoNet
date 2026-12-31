@@ -1,0 +1,32 @@
+Package: autoNet
+Type: Package
+Title: Fast Sparse Exponential-Family and Poisson-LogNormal Graphical Models
+Version: 0.2.0
+Date: 2026-12-29
+Authors@R: person("Tom", "Wenseleers", role = c("aut", "cre"),
+                  email = "tom.wenseleers@kuleuven.be")
+Description: Fast R/C++17 OpenMP framework for frequentist sparse graphical
+    model estimation across Gaussian, Bernoulli (Ising), Poisson, Negative
+    Binomial, and multivariate Poisson-LogNormal (PLN) / Zero-Inflated PLN
+    count networks with covariates and library-size offsets. Replaces costly
+    stability-selection (StARS) and cross-validation regularisation grids with
+    single-pass Fisher-calibrated L0 sparse precision and neighbourhood
+    selection, exact C++17 OpenMP Laplace/Newton posterior inference for PLN
+    latent Gaussian layers, automatic low-rank latent confounder adjustment
+    (sparse-plus-low-rank precision decomposition), exact constrained SPD
+    precision refitting, debiased partial-correlation 95% confidence intervals,
+    and subject-disjoint Universal Inference and paired predictive validation.
+URL: https://tomwenseleers.github.io/autoNet/,
+    https://github.com/tomwenseleers/autoNet
+BugReports: https://github.com/tomwenseleers/autoNet/issues
+License: GPL (>= 2)
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: Rcpp, stats
+LinkingTo: Rcpp
+Suggests: ggplot2, igraph, glmnet, vegan, mixOmics, testthat (>= 3.0.0), knitr, rmarkdown, pkgdown
+VignetteBuilder: knitr
+SystemRequirements: C++17, OpenMP (optional)
+NeedsCompilation: yes
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2

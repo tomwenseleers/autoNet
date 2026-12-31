@@ -1,0 +1,50 @@
+\section{Calibrated Uncertainty Quantification and Disjoint Graph Validation}
+\label{sec:inference}
+
+\subsection{Laplace-Augmented Debiased Partial-Correlation Confidence Intervals}
+\label{sec:debiased}
+
+A central shortcoming of sparse graphical estimators is that standard Wald intervals constructed on the refitted support $E$ ignore model-selection uncertainty for active edges and provide no uncertainty quantification at all for omitted edges. In the Gaussian graphical model, \citet{jankova2015confidence,jankova2017honest} and \citet{ren2015asymptotic} established that the one-step debiased precision estimator
+\begin{equation}
+  \tilde{\bm{\Omega}} = 2\hat{\bm{\Omega}} - \hat{\bm{\Omega}} \hat{\bm{\Sigma}} \hat{\bm{\Omega}}
+  \label{eq:debiased}
+\end{equation}
+removes first-order estimation and sparsity bias uniformly over all $\binom{P}{2}$ node pairs $(j,k)$ (both active and inactive), achieving asymptotic normality $\sqrt{N_{\text{eff}}}(\tilde{\Omega}_{jk} - \Omega^*_{jk}) \overset{d}{\to} \mathcal{N}(0,\; \Omega^*_{jj}\Omega^*_{kk} + \Omega^{*2}_{jk})$ under standard sparsity conditions $d_{\max} = o(\sqrt{N}/\log P)$.
+
+However, naively plugging the Gaussian variance formula $(\hat{\Omega}_{jj}\hat{\Omega}_{kk} + \hat{\Omega}_{jk}^2)/N_{\text{eff}}$ into a Poisson-LogNormal count model systematically \emph{underestimates} uncertainty: $\hat{\bm{z}}_i$ is not directly observed, and each subject carries finite-sample Poisson measurement noise captured by the Laplace posterior covariance $\bm{S}_i = (\diag(\bm{w}_i) + \hat{\bm{\Omega}})^{-1}$. To obtain calibrated 95\% confidence intervals across both Gaussian and count networks, \code{precision\_debiased\_ci\_cpp()} propagates two distinct variance estimators through \eqref{eq:debiased}:
+
+\begin{enumerate}
+  \item \textbf{Laplace-Inflated Observed Fisher Variance.} Let $\bar{\bm{S}} = \frac{1}{N}\sum_{i=1}^N \bm{S}_i$ be the average within-subject posterior covariance and define the transformed posterior noise precision $\bm{V}_{\text{post}} = \hat{\bm{\Omega}} \bar{\bm{S}} \hat{\bm{\Omega}}$. Defining $\bm{\Omega}_{\text{eff}} = \hat{\bm{\Omega}} + \bm{V}_{\text{post}}$, the Laplace-adjusted asymptotic variance of $\tilde{\Omega}_{jk}$ is
+  \begin{equation}
+    \widehat{\Var}_{\text{obs}}(\tilde{\Omega}_{jk}) = \frac{\Omega_{\text{eff},jj}\,\Omega_{\text{eff},kk} + \Omega_{\text{eff},jk}^2}{N_{\text{eff}}}.
+    \label{eq:var_obs}
+  \end{equation}
+  In the Gaussian limit ($\bar{\bm{S}} = \bm{0}$), \eqref{eq:var_obs} reduces identically to the exact \citet{jankova2015confidence} variance; under PLN counts, $\bm{V}_{\text{post}}$ smoothly inflates standard errors in exact proportion to low-count Poisson shot noise (Appendix~\ref{app:debiased}).
+
+  \item \textbf{Subject-Clustered Huber--White Sandwich Variance.} To protect against non-Gaussian latent tails, zero-inflation misspecification, or heteroscedastic overdispersion, \auto\ additionally computes the empirical score vector $\bm{u}_i = \hat{\bm{\Omega}}(\hat{\bm{z}}_i - \hat{\bm{\mu}}_i)$ for each subject $i = 1,\dots,N$ and pairs the empirical between-subject score variance with the exact within-subject posterior contribution:
+  \begin{align}
+    \widehat{\Var}_{\text{sand}}(\tilde{\Omega}_{jk})
+    &= \frac{1}{N_{\text{eff}}(N_{\text{eff}} - 1)} \sum_{i=1}^N \Big( u_{ij} u_{ik} - \overline{u_j u_k} \Big)^2 \nonumber\\
+    &\quad + \frac{V_{\text{post},jj}V_{\text{post},kk} + V_{\text{post},jk}^2 + \hat{\Omega}_{jj}V_{\text{post},kk} + \hat{\Omega}_{kk}V_{\text{post},jj} + 2\hat{\Omega}_{jk}V_{\text{post},jk}}{N_{\text{eff}}}.
+    \label{eq:var_sand}
+  \end{align}
+\end{enumerate}
+Finally, transforming $\tilde{\Omega}_{jk}$ to the interpretable partial-correlation scale $\tilde{\rho}_{jk} = -\tilde{\Omega}_{jk}/\sqrt{\hat{\Omega}_{jj}\hat{\Omega}_{kk}}$ yields delta-method 95\% confidence intervals and two-sided $p$-values for every edge via \code{confint(fit, se\_type = "sandwich")} or \code{"obs"} (Appendix~\ref{app:debiased}).
+
+\subsection{Subject-Disjoint Universal Inference and Paired Predictive Validation}
+\label{sec:ui}
+
+Even with conservative $L_0$ thresholds, an analyst fitting a complex graphical model on high-dimensional biological data needs a rigorous, assumption-lean test of whether the inferred sparse network genuinely generalises out-of-sample compared to a diagonal independent-feature null model ($\bm{\Omega}_0 = \diag(\omega_1, \dots, \omega_P)$, zero conditional edges). Because the graph topology $\hat{E}$ is selected adaptively from the data, in-sample likelihood-ratio tests are severely anticonservative.
+
+\auto\ resolves this via strictly subject-disjoint sample splitting (\code{split\_net\_data()}, partitioning subjects into independent training $\mathcal{D}_1$ and validation $\mathcal{D}_2$ sets) followed by \code{validate\_net()}, which evaluates the exact held-out Gaussian or Laplace marginal log-likelihood $\ell_{\mathcal{D}_2}(\hat{\bm{B}}_1, \hat{\bm{\Omega}}_1) = \sum_{i \in \mathcal{D}_2} \ell_{\text{Lap},i}(\hat{\bm{B}}_1, \hat{\bm{\Omega}}_1)$ of the trained sparse graph under two complementary inference modes:
+
+\begin{itemize}
+  \item \textbf{Exact Composite-Null Universal Inference (\code{null\_mode = "refit"}):} Following \citet{wasserman2020universal}, the diagonal empty-graph null MLE $(\hat{\bm{B}}_{0,\mathcal{D}_2}, \hat{\bm{\Omega}}_{0,\mathcal{D}_2})$ is refitted \emph{exclusively on the validation split $\mathcal{D}_2$}, producing the split likelihood-ratio e-value
+  \begin{equation}
+    E_{\text{UI}} = \exp\!\Big(\ell_{\mathcal{D}_2}(\hat{\bm{B}}_1, \hat{\bm{\Omega}}_1) - \ell_{\mathcal{D}_2}(\hat{\bm{B}}_{0,\mathcal{D}_2}, \hat{\bm{\Omega}}_{0,\mathcal{D}_2})\Big).
+    \label{eq:ui_eval}
+  \end{equation}
+  By Markov's inequality and the composite-null supremum property (Proposition~\ref{prop:ui} in Appendix~\ref{app:ui}), $\E_{\theta_0}[E_{\text{UI}}] \le 1$ holds in \emph{exact finite samples} without requiring asymptotic regularity, sparse recovery consistency, or Gaussianity of the data—guaranteeing $\Prob_{\theta_0}(E_{\text{UI}} \ge 1/\alpha) \le \alpha$ for any $\alpha \in (0, 1)$, and enabling rigorous multiplicity control across candidate sub-networks or modules via weighted Bonferroni (FWER) or weighted e-BH (FDR; \citealt{wang2022false}).
+
+  \item \textbf{Paired Out-of-Sample Predictive Validation (\code{null\_mode = "train\_refit"}):} When $P$ is large relative to $|\mathcal{D}_2|$, refitting $P(Q+1)$ null nuisance parameters on $\mathcal{D}_2$ incurs an in-sample overfitting penalty of $\approx \frac{1}{2}P(Q+1)$ nats on $\ell_{\mathcal{D}_2}(\hat{\theta}_{0,\mathcal{D}_2})$, making $E_{\text{UI}}$ conservative for subtle sparse networks. Under \code{null\_mode = "train\_refit"}, the null diagonal model $(\hat{\bm{B}}_{0,\mathcal{D}_1}, \hat{\bm{\Omega}}_{0,\mathcal{D}_1})$ is instead fitted on the \emph{training} split $\mathcal{D}_1$, yielding i.i.d.\ per-subject held-out log-likelihood gains $\Delta_i = \ell_i(\hat{\theta}_1) - \ell_i(\hat{\theta}_{0,\mathcal{D}_1})$ across $i \in \mathcal{D}_2$ and an exact one-sided paired $t$-test with maximal statistical power.
+\end{itemize}

@@ -1,0 +1,68 @@
+---
+title: "Six-Method Competitor Benchmarks, Ecological Networks & 200-Taxon Microbiome Scaling"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Six-Method Competitor Benchmarks, Ecological Networks & 200-Taxon Microbiome Scaling}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+All benchmarks below are reproducible via `benchmarks/01_simulation_benchmarks.R`,
+`benchmarks/02_ecological_and_microbiome.R`, and `benchmarks/03_competitor_benchmarks.R`.
+
+## 1. Six-Method Head-to-Head PLN Benchmark & Dimensional Scaling
+
+Across 5 replicates per topology ($N=300, P=40$, covariates + sequencing-depth
+offsets), `autoNet::pln_net()` dominates `PLNmodels::PLNnetwork` (EBIC),
+`huge` glasso (EBIC & StARS), 5-fold CV `glmnet` MB, and `corpcor` shrinkage
+on both edge recovery and runtime—achieving **exact `F1 = 1.000` (SHD 0.0) in
+0.084 s** on PLN Band (vs. `0.609` in `0.926 s` for `PLNnetwork`), **`F1 = 0.978`
+in 0.044 s** on PLN Hub (vs. `0.839` in `0.990 s`), and **`F1 = 0.971` (SHD 1.2)
+in 0.096 s** under two hidden global confounders where every unadjusted
+competitor collapses to `F1 = 0.033–0.142` (SHD `104.6–758.0`). Across
+increasing dimension $P = 25 \to 120$, `autoNet` maintains `F1 = 0.966–0.990`
+while running **3x–19x faster than `PLNnetwork`** and **23x–37x faster than
+`glmnet` MB-CV**.
+
+![](figures/fig4_competitor_pln_benchmarks.png)
+
+## 2. Adversarial Calibration, Debiased 95% CIs & Universal Inference
+
+Across 15 replicates per topology ($N=280, P=35$), `pln_net()` achieves exact
+**95.0%** debiased 95% CI coverage on Gaussian Hub (`F1 = 1.000`) and
+**95.2–95.9%** sandwich coverage on PLN Hub/ER, removes hidden latent
+confounders (`F1: 0.448 -> 0.965`), and controls 100-replicate empty-graph null
+FWER at **0/100 (0.0%)** under exact Universal Inference (`val_refit`) and
+**1/100 (1.0%)** under `train_refit` with **100%** signal power.
+
+![](figures/fig1_net_simulation.png)
+
+## 3. Real-World BCI Tropical Forest & TCGA Breast Cancer Gene Networks
+
+* **Barro Colorado Island (`vegan::BCI`, 50 plots x 60 tree species):** Habitat-
+  and stream-adjusted PLN with library-size offsets and `n_latent = "auto"`
+  recovers 8 clean direct tree-association edges in **0.05 s** (16x faster than
+  `PLNnetwork`'s 0.79 s) after absorbing 2 global unmeasured edaphic gradients.
+* **TCGA Breast Cancer Co-Expression (`mixOmics::breast.TCGA`, 150 training x
+  100 genes):** Recovers 35 sparse conditional-dependence edges in `<0.01 s`
+  centred on canonical breast-cancer hubs (`ZEB1`, `IFIT3`, `ZNF552`, `NDRG2`,
+  `HTRA1`), overwhelmingly confirmed on **70 completely disjoint test patients**
+  under both paired `train_refit` ($\Delta\ell = +499.5, t = 9.06, p = 1.15 \times 10^{-13}$)
+  and exact Universal Inference ($\log e = +242.8$).
+
+![](figures/fig2_real_networks.png)
+
+## 4. Large-Scale 200-Taxon Confounded Microbiome PLN Network
+
+Across $N = 600$ samples and $P = 200$ taxa (**19,900 candidate edges**) with
+varying sequencing depth and 2 unobserved global environmental confounders,
+`autoNet` scales cleanly from **52.6 s** (1 thread) to **17.4 s** (4 threads) to
+**9.7 s** (8 threads) and recovers **exact `F1 = 1.000` (130 TP, 0 FP, 0 FN)**,
+whereas `glmnet`-CV MB takes **38.3 s** and produces a **1,935-edge confounder
+hairball (`FP = 1,806, F1 = 0.125`)**.
+
+![](figures/fig3_microbiome_scaling.png)

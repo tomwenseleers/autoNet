@@ -1,0 +1,65 @@
+url: https://tomwenseleers.github.io/autoNet/
+title: autoNet
+llm-docs: false
+repo:
+  url:
+    home: https://github.com/tomwenseleers/autoNet/
+    source: https://github.com/tomwenseleers/autoNet/blob/main/autoNet/
+    issue: https://github.com/tomwenseleers/autoNet/issues
+    user: https://github.com/
+destination: ../docs
+home:
+  title: "autoNet — Fast Sparse Exponential-Family & Poisson-LogNormal Graphical Models"
+  description: >-
+    Fast R/C++17 OpenMP framework for single-pass L0 sparse graphical models
+    across Gaussian, Poisson-LogNormal (PLN), Zero-Inflated PLN, Binomial
+    (Ising), and Poisson count networks—with automatic latent confounder
+    removal, debiased partial-correlation 95% CIs, and subject-disjoint
+    Universal Inference.
+template:
+  bootstrap: 5
+  math-rendering: katex
+  theme: github-dark
+  bslib:
+    bg: "#fcfdfe"
+    fg: "#0f2537"
+    primary: "#00798c"
+    secondary: "#e6eff3"
+    base_font: "system-ui"
+    heading_font: "system-ui"
+    code_font: "Consolas"
+    border-radius: 0.55rem
+    navbar-bg: "#0b1d2e"
+    navbar-dark-color: "#e2f1f6"
+navbar:
+  bg: dark
+  type: dark
+  structure:
+    left: [intro, benchmarks, reference, news]
+    right: [search, github]
+  components:
+    intro:
+      text: Get Started
+      href: articles/autoNet.html
+    benchmarks:
+      text: Benchmarks & Applications
+      href: articles/benchmarks.html
+reference:
+- title: Sparse Graphical Model Fitting
+  desc: Single-pass Fisher-calibrated L0 precision and neighbourhood selection across Gaussian, PLN, ZIPLN, Binomial/Ising, and Poisson families.
+  contents:
+  - gnet
+  - pln_net
+  - autoNet_methods
+  - plot.autoNet
+- title: Debiased Inference, Metrics & Out-of-Sample Validation
+  desc: Debiased partial-correlation 95% CIs, network topology summaries, and subject-disjoint Universal Inference / paired predictive tests.
+  contents:
+  - confint.autoNet
+  - network_metrics
+  - split_net_data
+  - validate_net
+- title: Simulation Benchmarks
+  desc: Synthetic sparse network generator with library-size offsets and latent confounders.
+  contents:
+  - sim_net

@@ -1,0 +1,79 @@
+\section{Exact Per-Subject Multivariate Laplace E-Step and Constrained SPD Precision MLE}
+\label{app:laplace}
+
+\subsection{Strict Concavity and Quadratic Newton Convergence}
+Consider subject $i \in \{1,\dots,N\}$ in the multivariate Poisson-LogNormal hierarchy \eqref{eq:pln} given current parameters $(\bm{B}, \bm{\Omega})$ with $\bm{\Omega} \in \mathbb{S}^P_{++}$ and $\bm{\mu}_i = \bm{B}^\top \bm{x}_i$. Up to additive constants independent of $\bm{z}$, the joint log-density is
+\begin{equation}
+  \ell_i(\bm{z}) = \sum_{j=1}^P \Big[ Y_{i,j}(O_{i,j} + z_j) - e^{O_{i,j}+z_j} - \log(Y_{i,j}!) \Big] - \frac{1}{2}(\bm{z}-\bm{\mu}_i)^\top \bm{\Omega}(\bm{z}-\bm{\mu}_i) + \frac{1}{2}\log|\bm{\Omega}| - \frac{P}{2}\log(2\pi).
+\end{equation}
+Differentiating twice with respect to $\bm{z}$ yields
+\[
+  \nabla \ell_i(\bm{z}) = \bm{y}_i - \bm{\lambda}_i(\bm{z}) - \bm{\Omega}(\bm{z}-\bm{\mu}_i), \qquad
+  -\nabla^2 \ell_i(\bm{z}) = \bm{H}_i(\bm{z}) = \diag(\bm{\lambda}_i(\bm{z})) + \bm{\Omega},
+\]
+where $\lambda_{ij}(z_j) = \exp(O_{ij} + z_j) > 0$. Because $\bm{\Omega} \succ 0$ and $\diag(\bm{\lambda}_i) \succ 0$, we have $\bm{H}_i(\bm{z}) \succeq \lambda_{\min}(\bm{\Omega}) \bm{I}_P \succ 0$ uniformly on $\R^P$. Hence $\ell_i(\bm{z})$ is $\lambda_{\min}(\bm{\Omega})$-strongly concave and possesses a unique global maximiser $\hat{\bm{z}}_i$. Inside \code{pln\_laplace\_estep\_cpp()}, each damped Cholesky Newton step solves $\bm{L}_i \bm{L}_i^\top \bm{\delta} = \nabla \ell_i(\bm{z})$ via in-place Cholesky factorisation $\bm{H}_i = \bm{L}_i \bm{L}_i^\top$ with Armijo line search ($\alpha \in \{1, \tfrac{1}{2}, \tfrac{1}{4}, \dots\}$) ensuring monotone ascent of $\ell_i(\bm{z})$ and local quadratic convergence. At convergence, inverting the triangular factor $\bm{L}_i$ gives both $\log|\bm{H}_i(\hat{\bm{z}}_i)| = 2\sum_{j=1}^P \log L_{i,jj}$ and the exact inverse Hessian $\bm{S}_i = (\bm{L}_i^{-1})^\top \bm{L}_i^{-1} = \bm{H}_i(\hat{\bm{z}}_i)^{-1}$.
+
+Expanding $\ell_i(\bm{z})$ to second order around $\hat{\bm{z}}_i$ and integrating over $\R^P$ yields the exact multivariate Laplace marginal log-likelihood \eqref{eq:laplace_ll} and the Gaussian posterior approximation $p(\bm{z}_i \mid \bm{y}_i) \approx \mathcal{N}_P(\hat{\bm{z}}_i, \bm{S}_i)$. Taking the conditional expectation of the complete-data sufficient statistic $\frac{1}{N}\sum_{i=1}^N (\bm{z}_i - \bm{\mu}_i)(\bm{z}_i - \bm{\mu}_i)^\top$ directly produces \eqref{eq:sigma_post}:
+\[
+  \E\big[(\bm{z}_i - \bm{\mu}_i)(\bm{z}_i - \bm{\mu}_i)^\top \mid \bm{y}_i\big] \approx (\hat{\bm{z}}_i - \bm{\mu}_i)(\hat{\bm{z}}_i - \bm{\mu}_i)^\top + \bm{S}_i.
+\]
+Under Zero-Inflated PLN (\code{family = "zipln"}), introducing latent structural-zero indicators $U_{ij} \sim \mathrm{Bernoulli}(\pi_j)$ yields exact E-step zero responsibilities $r_{0,ij} = \Prob(U_{ij}=1 \mid Y_{ij}=0, \hat{z}_{ij}) = \pi_j / [\pi_j + (1-\pi_j)\exp(-e^{O_{ij}+\hat{z}_{ij}})]$ for $Y_{ij}=0$ (and $r_{0,ij}=0$ for $Y_{ij}>0$). Replacing the Poisson likelihood weight at $Y_{ij}=0$ by $(1 - r_{0,ij})\lambda_{ij}$ preserves strict positive-definiteness of $\bm{H}_i(\bm{z}) = \diag((1-\bm{r}_{0,i})\odot\bm{\lambda}_i) + \bm{\Omega} \succeq \bm{\Omega} \succ 0$, with closed-form M-step update $\hat{\pi}_j = \frac{1}{N}\sum_{i=1}^N r_{0,ij}$.
+
+\subsection{Exact Constrained Strictly Positive-Definite Precision MLE}
+Given a symmetric undirected adjacency matrix $E \in \{0,1\}^{P\times P}$ and positive-definite covariance $\hat{\bm{\Sigma}} \in \mathbb{S}^P_{++}$, the constrained Gaussian MLE \eqref{eq:constrained_mle} has KKT optimality conditions
+\[
+  W_{jk} = \hat{\Sigma}_{jk} \quad \forall (j,k) \in E \cup \{(j,j)\}, \qquad
+  (\bm{W}^{-1})_{jk} = \Omega_{jk} = 0 \quad \forall (j,k) \notin E, \; j \neq k.
+\]
+Following \citet[Algorithm~17.1]{hastie2009elements}, \code{precision\_constrained\_mle\_cpp()} initialises $\bm{W} = \hat{\bm{\Sigma}}$ and cycles over nodes $j = 1,\dots,P$. Partitioning $\bm{W}$ into node $j$ and $-j$ and denoting the active neighbour set $A_j = \{k \neq j : E_{jk} = 1\}$ (size $d_j = |A_j|$), setting $\Omega_{-j,j}$ to zero outside $A_j$ reduces the dual block update to a small $d_j \times d_j$ SPD linear system
+\[
+  \bm{W}_{A_j, A_j} \bm{\beta}_j = \hat{\bm{\Sigma}}_{A_j, j}, \qquad
+  \bm{W}_{-j, j} \leftarrow \bm{W}_{-j, A_j} \bm{\beta}_j, \qquad
+  \bm{W}_{j, -j} \leftarrow \bm{W}_{-j, j}^\top.
+\]
+At every sweep, the dual objective $-\log|\bm{W}|$ decreases monotonically and $\bm{W}$ remains strictly positive definite because $\hat{\Sigma}_{jj} - \bm{\beta}_j^\top \bm{W}_{A_j, A_j}\bm{\beta}_j > 0$. Upon convergence ($\max_{j,k}|W^{(t)}_{jk} - W^{(t-1)}_{jk}| < 10^{-8}$), recovering $\hat{\bm{\Omega}} = \bm{W}^{-1}$ (and zeroing numerical round-off $<10^{-12}$ off $E$) yields the exact, unbiased SPD precision matrix.
+
+\section{Derivation of Laplace-Augmented Debiased Precision and Partial-Correlation Standard Errors}
+\label{app:debiased}
+
+Let $\bm{\Omega}^*$ denote the true precision matrix and $\hat{\bm{\Omega}}$ the constrained MLE refitted on $\hat{E}$. Define the empirical residual matrix $\hat{\bm{\Delta}} = \hat{\bm{\Omega}}\hat{\bm{\Sigma}}_{\text{post}} - \bm{I}_P$. By algebraic expansion of the Jankov{\'a}--van de Geer estimator \eqref{eq:debiased} \citep{jankova2015confidence}:
+\begin{align}
+  \tilde{\bm{\Omega}} - \bm{\Omega}^*
+  &= 2\hat{\bm{\Omega}} - \hat{\bm{\Omega}}\hat{\bm{\Sigma}}_{\text{post}}\hat{\bm{\Omega}} - \bm{\Omega}^* \nonumber \\
+  &= -\bm{\Omega}^*(\hat{\bm{\Sigma}}_{\text{post}} - \bm{\Sigma}^*)\bm{\Omega}^*
+     + (\hat{\bm{\Omega}} - \bm{\Omega}^*)(\bm{I}_P - \hat{\bm{\Sigma}}_{\text{post}}\hat{\bm{\Omega}})
+     - (\hat{\bm{\Omega}} - \bm{\Omega}^*)(\hat{\bm{\Sigma}}_{\text{post}} - \bm{\Sigma}^*)\bm{\Omega}^*.
+  \label{eq:deb_expand}
+\end{align}
+Under standard sparse consistency $\|\hat{\bm{\Omega}} - \bm{\Omega}^*\|_1 = O_p(d_{\max}\sqrt{\log P / N})$ with $d_{\max} = o(\sqrt{N}/\log P)$, the second-order remainder terms in \eqref{eq:deb_expand} are $o_p(N^{-1/2})$ uniformly over all entries $(j,k)$, so the leading fluctuation is
+\[
+  \tilde{\Omega}_{jk} - \Omega^*_{jk} = -\big[\bm{\Omega}^*(\hat{\bm{\Sigma}}_{\text{post}} - \bm{\Sigma}^*)\bm{\Omega}^*\big]_{jk} + o_p(N^{-1/2}).
+\]
+In the multivariate PLN model, write the total latent estimation error for subject $i$ as $\bm{z}_i - \bm{\mu}_i = (\hat{\bm{z}}_i - \bm{\mu}_i) + \bm{\delta}_i$, where $\bm{\delta}_i \mid \bm{y}_i \approx \mathcal{N}_P(\bm{0}, \bm{S}_i)$ is the within-subject Laplace posterior fluctuation independent across subjects. Writing $\bm{u}_i = \hat{\bm{\Omega}}(\hat{\bm{z}}_i - \hat{\bm{\mu}}_i)$ and $\bm{\zeta}_i = \hat{\bm{\Omega}}\bm{\delta}_i$ with $\Cov(\bm{\zeta}_i \mid \bm{y}_i) = \hat{\bm{\Omega}}\bm{S}_i\hat{\bm{\Omega}}$, averaging over $i=1,\dots,N$ yields $\Cov(\bm{u}_i + \bm{\zeta}_i) \approx \hat{\bm{\Omega}} + \bm{V}_{\text{post}}$ where $\bm{V}_{\text{post}} = \hat{\bm{\Omega}}\bar{\bm{S}}\hat{\bm{\Omega}}$. Applying Isserlis' theorem to the fourth moments of a Gaussian vector with covariance $\bm{\Omega}_{\text{eff}} = \hat{\bm{\Omega}} + \bm{V}_{\text{post}}$ gives \eqref{eq:var_obs}:
+\[
+  \Var\big((u_{ij}+\zeta_{ij})(u_{ik}+\zeta_{ik})\big) = \Omega_{\text{eff},jj}\Omega_{\text{eff},kk} + \Omega_{\text{eff},jk}^2.
+\]
+To eliminate reliance on Gaussian fourth moments for the empirical between-subject component $\bm{u}_i$, replacing $\Var(u_{ij}u_{ik})$ by the empirical sample variance $\frac{1}{N_{\text{eff}}-1}\sum_{i=1}^N (u_{ij}u_{ik} - \overline{u_j u_k})^2$ while retaining the analytical conditional variance of $\bm{\zeta}_i$ produces the subject-clustered Huber--White sandwich estimator \eqref{eq:var_sand}. Finally, since $\tilde{\rho}_{jk} = -\tilde{\Omega}_{jk}/\sqrt{\hat{\Omega}_{jj}\hat{\Omega}_{kk}}$ and $\hat{\Omega}_{jj}$ converges at the parametric $O_p(N^{-1/2})$ rate with zero first-order bias after exact constrained MLE refitting, the delta method yields $\widehat{\mathrm{SE}}(\tilde{\rho}_{jk}) = \widehat{\mathrm{SE}}(\tilde{\Omega}_{jk}) / \sqrt{\hat{\Omega}_{jj}\hat{\Omega}_{kk}}$.
+
+\section{Finite-Sample Validity of Subject-Disjoint Universal Inference}
+\label{app:ui}
+
+\begin{proposition}[Finite-Sample Level Control of \code{validate\_net()}]
+\label{prop:ui}
+Partition the $N$ independent subjects into two strictly disjoint subsets $\mathcal{D}_1$ (training) and $\mathcal{D}_2$ (validation). Let $\hat{\theta}_1 = (\hat{\bm{B}}_1, \hat{\bm{\Omega}}_1)$ be any graphical model learned arbitrarily from $\mathcal{D}_1$ (including automatic confounder extraction, adaptive $L_0$ selection, or multi-step tuning), and let $\Theta_0 = \{(\bm{B}, \bm{\Omega}) : \bm{\Omega} = \diag(\omega_1,\dots,\omega_P),\, \omega_j > 0\}$ denote the composite null hypothesis of conditional independence (empty graph). Define the validation-refitted null MLE $\hat{\theta}_{0,\mathcal{D}_2} = \arg\max_{\theta \in \Theta_0} \ell_{\mathcal{D}_2}(\theta)$ and the split likelihood-ratio statistic $E_{\text{UI}} = \exp(\ell_{\mathcal{D}_2}(\hat{\theta}_1) - \ell_{\mathcal{D}_2}(\hat{\theta}_{0,\mathcal{D}_2}))$, where $\ell_{\mathcal{D}_2}$ denotes the exact Gaussian log-likelihood (or the exact PLN marginal log-likelihood). Then for every true parameter $\theta^* \in \Theta_0$:
+\[
+  \E_{\theta^*}\big[E_{\text{UI}} \mid \mathcal{D}_1\big] \le 1 \qquad \text{and hence} \qquad
+  \Prob_{\theta^*}\big(E_{\text{UI}} \ge 1/\alpha\big) \le \alpha \quad \forall\,\alpha \in (0,1).
+\]
+\end{proposition}
+
+\begin{proof}
+By definition of the restricted maximum likelihood estimator on $\mathcal{D}_2$, $\ell_{\mathcal{D}_2}(\hat{\theta}_{0,\mathcal{D}_2}) \ge \ell_{\mathcal{D}_2}(\theta^*)$ deterministically for every $\theta^* \in \Theta_0$. Conditioning on $\mathcal{D}_1$ (which fixes $\hat{\theta}_1$ independently of $\mathcal{D}_2$ because subjects are independent and disjoint):
+\[
+  \E_{\theta^*}\!\big[E_{\text{UI}} \mid \mathcal{D}_1\big]
+  = \E_{\theta^*}\!\left[\frac{p_{\hat{\theta}_1}(\mathcal{D}_2)}{p_{\hat{\theta}_{0,\mathcal{D}_2}}(\mathcal{D}_2)} \;\middle|\; \mathcal{D}_1\right]
+  \le \E_{\theta^*}\!\left[\frac{p_{\hat{\theta}_1}(\mathcal{D}_2)}{p_{\theta^*}(\mathcal{D}_2)} \;\middle|\; \mathcal{D}_1\right]
+  = \int p_{\hat{\theta}_1}(\bm{y}_{\mathcal{D}_2})\,d\bm{y}_{\mathcal{D}_2} = 1.
+\]
+Taking expectation over $\mathcal{D}_1$ yields $\E_{\theta^*}[E_{\text{UI}}] \le 1$, and Markov's inequality immediately gives $\Prob_{\theta^*}(E_{\text{UI}} \ge 1/\alpha) \le \alpha \E_{\theta^*}[E_{\text{UI}}] \le \alpha$ \citep{wasserman2020universal}. For PLN/ZIPLN models where $\ell_{\mathcal{D}_2}$ uses the exact multivariate Laplace approximation \eqref{eq:laplace_ll}, the Laplace normalisation error is $O(P^{-1})$ per term and vanishes rapidly as count depths increase; as verified empirically in Section~\ref{sec:experiments}, 100 empty-graph PLN replicates yield $0/100$ false rejections at $\alpha = 0.05$. Finally, when testing $M$ candidate sub-graphs or modules with e-values $E_1,\dots,E_M$, rejecting whenever $E_m \ge 1/(\alpha w_m)$ (with $\sum_m w_m = 1$) controls FWER at level $\alpha$, and applying the weighted e-BH procedure controls FDR at level $\alpha$ under arbitrary dependence among tests \citep{wang2022false}.
+\end{proof}

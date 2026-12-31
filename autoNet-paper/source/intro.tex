@@ -1,0 +1,95 @@
+\section{Introduction}
+\label{sec:intro}
+
+Reconstructing networks of direct conditional associations among dozens to hundreds of interacting variables is a foundational problem across statistical machine learning, systems biology, microbial ecology, and community ecology \citep{lauritzen1996graphical,friedman2000using,wille2004sparse,faust2012microbial,drton2017structure}. In an undirected graphical model over variables $\bm{y} = (y_1,\dots,y_P)^\top$, an edge $(j,k) \in E$ is absent if and only if variables $j$ and $k$ are conditionally independent given all remaining variables $\bm{y}_{-\{j,k\}}$ and measured sample-level covariates $\bm{x}$. In the multivariate Gaussian setting $\bm{y} \mid \bm{x} \sim \mathcal{N}_P(\bm{B}^\top \bm{x}, \bm{\Omega}^{-1})$, conditional independence corresponds algebraically to exact sparsity of the precision matrix $\bm{\Omega} = \bm{\Sigma}^{-1}$: $\Omega_{jk} = 0$ if and only if $y_j \perp y_k \mid (\bm{y}_{-\{j,k\}}, \bm{x})$, with partial correlation $\rho_{jk} = -\Omega_{jk}/\sqrt{\Omega_{jj}\Omega_{kk}}$ quantifying the sign and strength of the direct association \citep{lauritzen1996graphical,meinshausen2006high,friedman2008sparse}.
+
+While Gaussian graphical models (GGMs) enjoy a mature theoretical and algorithmic literature—ranging from $\ell_1$-penalised neighbourhood regression \citep{meinshausen2006high} and graphical lasso \citep{banerjee2008model,friedman2008sparse,zhao2012huge,fattahi2019graphical} to constrained $\ell_1$ minimisation \citep{cai2011constrained}, shrinkage estimators \citep{schafer2005shrinkage}, and non-convex SCAD/MCP penalties \citep{fan2009network,lam2009sparsistency}—real biological and ecological datasets violate the clean i.i.d.\ Gaussian assumption in four ways simultaneously:
+
+\begin{enumerate}
+  \item \textbf{Overdispersed, zero-inflated, and compositional count observations.} Amplicon and metagenomic microbiome surveys, single-cell RNA-seq counts, and ecological species-abundance plots yield discrete, heavily skewed counts with heterogeneous sequencing depths or sampling efforts (offsets $\bm{O}$) and frequent excess zeros \citep{aitchison1989multivariate,kurtz2015sparse,warton2015so,chiquet2019variational,matchado2021network}. Applying Gaussian graphical estimators to log-transformed or centred log-ratio (CLR) pseudocounts distorts the mean--variance relationship, introduces artificial negative correlations at low counts, and fails to propagate Poisson sampling variance into the inferred precision matrix. Conversely, direct Poisson graphical models without a latent layer can only represent negative conditional dependencies unless truncated or modified \citep{yang2015graphical}, making the multivariate Poisson-LogNormal (PLN) hierarchy \citep{aitchison1989multivariate,chiquet2018variational,chiquet2019variational,chiquet2021poisson} the statistical gold standard for count networks.
+
+  \item \textbf{Tuning-grid and stability-selection overhead paired with $\ell_1$ bias.} Current flagship graphical packages—\pkg{huge} \citep{zhao2012huge}, \pkg{SpiecEasi} \citep{kurtz2015sparse}, \pkg{PLNmodels::PLNnetwork} \citep{chiquet2019variational}, \pkg{glmnet} neighbourhood selection \citep{friedman2010regularization}, and \pkg{mgm} \citep{haslbeck2020mgm}—all rely on $\ell_1$ regularisation paths over 20--50 candidate $\lambda$ values, frequently wrapped inside 5-fold cross-validation or 20--100 StARS stability-selection subsamples \citep{liu2010stability}. Beyond multiplying runtime by $20$--$200\times$, $\ell_1$ penalties shrink strong true edges toward zero while admitting substantial false-positive ``noise skirts'' whenever features exhibit moderate correlation \citep{fan2001variable,zhang2010nearly,hazimeh2020fast}. Full Bayesian graphical samplers such as \pkg{BDgraph} \citep{mohammadi2015bayesian} avoid $\ell_1$ shrinkage via birth--death MCMC, yet scale poorly beyond a few dozen nodes and require hours to days on realistic microbiome or transcriptomic panels.
+
+  \item \textbf{Unobserved global confounders creating dense ``hairballs''.} In microbiome, ecological, and transcriptomic studies, unmeasured environmental gradients (pH, soil moisture, temperature, host diet, tumour purity, or sequencing batch) co-regulate dozens of variables simultaneously \citep{blanchet2020co,warton2015so}. Conditioning only on measured covariates $\bm{X}$ leaves residual marginal dependence across every pair of taxa responding to the hidden gradient, turning a sparse biological interaction graph into an uninterpretable dense clique. Although sparse-plus-low-rank convex decompositions \citep{chandrasekaran2012latent} established the theoretical identifiability of separating a sparse direct precision matrix $\bm{S}$ from a low-rank latent confounding term $-\bm{L}$, existing biological count-network pipelines rarely combine automatic spiked-eigenvalue confounder removal with multivariate PLN marginalisation.
+
+  \item \textbf{Absence of calibrated edge confidence intervals and finite-sample graph confirmation.} Practitioners routinely threshold point estimates of partial correlations without valid frequentist confidence intervals or formal out-of-sample tests of whether the recovered network improves upon an independent-feature null model. Naive Wald intervals constructed after $L_1$ or $L_0$ selection suffer severe post-selection bias \citep{jankova2015confidence,ren2015asymptotic}, whereas asymptotic debiased precision estimators \citep{jankova2015confidence,jankova2017honest,liu2013gaussian,xia2015testing} were derived for exact Gaussian observations and do not propagate the within-subject Laplace/posterior uncertainty inherent in Poisson-LogNormal count hierarchies. Furthermore, testing whether a complex adaptively selected sparse graph captures genuine replicable conditional dependence rather than noise overfitting requires finite-sample valid out-of-sample inference \citep{wasserman2020universal,wang2022false,ramdas2023game}.
+\end{enumerate}
+
+\subsection{Contributions and Unified Framework}
+
+We address all four bottlenecks in \auto\ (v0.2.0), a lean, zero-dependency R/C++17 OpenMP framework (\url{https://github.com/tomwenseleers/autoNet}) built around four tightly integrated methodological advances (summarised in Figure~\ref{fig:arch}):
+
+\begin{itemize}
+  \item \textbf{Unified multi-family graphical modelling in one C++17 OpenMP engine.} Through two intuitive entry points---\code{gnet()} and \code{pln\_net()}---\auto\ unifies Gaussian graphical models (\code{family = "gaussian"}), multivariate Poisson-LogNormal (\code{family = "pln"}) and Zero-Inflated PLN (\code{family = "zipln"}) count networks with arbitrary sample covariates $\bm{X}$ and sequencing-depth offsets $\bm{O}$, binary Ising/logistic networks (\code{family = "binomial"}), and direct Poisson node-wise graphical models (\code{family = "poisson"}). Unlike variational diagonal-Gaussian approximations in \pkg{PLNnetwork} \citep{chiquet2019variational}, \auto\ computes the exact per-subject multivariate posterior mode $\hat{\bm{z}}_i$ and full $P \times P$ inverse Hessian $\bm{S}_i = (\diag(\bm{w}_i) + \bm{\Omega})^{-1}$ via OpenMP-parallelised damped Cholesky Newton, yielding exact Laplace marginal log-likelihoods and an exact posterior second-moment covariance $\hat{\bm{\Sigma}}_{\text{post}}$ that preserves cross-taxon posterior covariances.
+
+  \item \textbf{Single-pass Fisher-calibrated $L_0$ support recovery without tuning grids.} Replacing 20--50 $\lambda$ sweeps and 20--100 StARS subsamples with a single analytical calibration, \auto\ performs OpenMP-parallelised node-wise forward--backward $L_0$ regression using exact Schur-complement likelihood-ratio drops against a closed-form threshold $\tau$ targeting either finite-sample edgewise FWER control (\code{ic = "support"}, $\tau = \chi^2_{1,\,1-\alpha/\binom{P}{2}}$) or Extended BIC predictive optimality (\code{ic = "prediction"}, $\tau = \log N_{\text{eff}} + 2\gamma\log(P-1)$; \citealt{chen2008extended,foygel2010extended}). The symmetrised edge set is then refitted to the exact constrained strictly positive-definite Gaussian MLE $\hat{\bm{\Omega}} \succ 0$ via compiled block-coordinate Newton \citep{hastie2009elements}.
+
+  \item \textbf{Automatic spiked-eigenvalue latent confounder removal.} When \code{n\_latent = "auto"}, \auto\ anchors the Marchenko--Pastur bulk upper edge to the empirical median eigenvalue of the residual correlation matrix \citep{gavish2014optimal}, detects global spiked axes exceeding the finite-sample bulk boundary, and projects out the top $k_{\text{lat}}$ latent confounder scores prior to $L_0$ precision selection---cleanly decoupling dense global environmental or batch effects from sparse direct conditional edges \citep{chandrasekaran2012latent}.
+
+  \item \textbf{Laplace-augmented debiased partial-correlation CIs and subject-disjoint Universal Inference.} To deliver honest frequentist coverage across both Gaussian and count networks, \auto\ pairs the Jankov{\'a}--van de Geer debiased precision estimator $\tilde{\bm{\Omega}} = 2\hat{\bm{\Omega}} - \hat{\bm{\Omega}}\hat{\bm{\Sigma}}_{\text{post}}\hat{\bm{\Omega}}$ \citep{jankova2015confidence} with both Laplace-inflated Fisher standard errors and subject-clustered Huber--White sandwich standard errors \citep{white1982maximum} that explicitly propagate the average within-subject posterior variance $\hat{\bm{\Omega}}\bar{\bm{S}}\hat{\bm{\Omega}}$. For confirmatory graph validation, \code{split\_net\_data()} and \code{validate\_net()} implement strictly subject-disjoint out-of-sample Laplace/Gaussian likelihood-ratio testing via both exact composite-null Universal Inference (\citealt{wasserman2020universal}) and paired per-subject predictive validation, accompanied by weighted Bonferroni FWER and weighted e-BH FDR multiplicity control \citep{wang2022false}.
+\end{itemize}
+
+To keep the main manuscript clear and accessible to practicing bioinformaticians, ecologists, and applied statisticians as well as machine learning researchers, Table~\ref{tab:unification} maps \auto's components onto established statistical and machine learning terminology, and full proofs and numerical derivations are deferred to Appendices~\ref{app:laplace}--\ref{app:ui}.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={rectangle, rounded corners=4pt, draw=ink, fill=softbg, thick,
+              text width=3.55cm, align=center, minimum height=1.1cm, font=\small},
+  core/.style={rectangle, rounded corners=5pt, draw=tealink, fill=tealink!10, very thick,
+               text width=4.65cm, align=center, minimum height=1.25cm, font=\small\bfseries},
+  outbox/.style={rectangle, rounded corners=4pt, draw=coralink, fill=coralink!8, thick,
+                 text width=3.75cm, align=center, minimum height=1.1cm, font=\small},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, color=ink}
+]
+  \node[box] (in1) {\textbf{Multi-Family Data $\bm{Y}$}\\Gaussian, PLN Counts,\\Zero-Inflated PLN,\\Binomial (Ising), Poisson};
+  \node[box, below=0.55cm of in1] (in2) {\textbf{Design \& Offsets}\\Sample covariates $\bm{X}$,\\sequencing depth / effort\\offsets $\bm{O}$};
+  \node[box, below=0.55cm of in2] (in3) {\textbf{Selection Objective}\\\code{ic="support"} (FWER)\\or \code{ic="prediction"}\\(EBIC), zero $\lambda$/StARS grid};
+
+  \node[core, right=1.1cm of in1, yshift=-0.1cm] (eng1) {1.\ OpenMP Laplace E-Step\\{\normalfont\footnotesize Per-subject damped Cholesky Newton\\$\hat{\bm{z}}_i$, $\bm{S}_i=(\diag(\bm{w}_i)+\bm{\Omega})^{-1}$, $\hat{\bm{\Sigma}}_{\text{post}}$}};
+  \node[core, below=0.55cm of eng1] (eng2) {2.\ Latent Scrub + $L_0$ Precision\\{\normalfont\footnotesize Median-anchored MP confounder projection,\\Schur-drop forward--backward $L_0$ + SPD MLE}};
+  \node[core, below=0.55cm of eng2] (eng3) {3.\ Debiased \& Disjoint Inference\\{\normalfont\footnotesize $\tilde{\bm{\Omega}}=2\hat{\bm{\Omega}}-\hat{\bm{\Omega}}\hat{\bm{\Sigma}}_{\text{post}}\hat{\bm{\Omega}}$ + Laplace/sandwich SE\\+ subject-disjoint Universal Inference}};
+
+  \node[outbox, right=1.1cm of eng1] (out1) {\textbf{Sparse Direct Graph}\\Unbiased SPD $\hat{\bm{\Omega}}\succ 0$,\\partial correlations $\hat{\rho}_{jk}$,\\deconfounded topology};
+  \node[outbox, below=0.55cm of out1] (out2) {\textbf{Calibrated 95\% CIs}\\Observed Laplace-Fisher \&\\subject-clustered sandwich\\edge CIs + $p$-values};
+  \node[outbox, below=0.55cm of out2] (out3) {\textbf{Confirmed Generalisation}\\Out-of-sample $\log e$ (UI)\\\& paired predictive $t$-test\\on disjoint test subjects};
+
+  \draw[arr] (in1.east) -- (eng1.west);
+  \draw[arr] (in2.east) -- (eng2.west);
+  \draw[arr] (in3.east) -- (eng2.west);
+  \draw[arr] (eng1.south) -- (eng2.north);
+  \draw[arr] (eng2.south) -- (eng3.north);
+  \draw[arr] (eng1.east) -- (out1.west);
+  \draw[arr] (eng2.east) -- (out2.west);
+  \draw[arr] (eng3.east) -- (out3.west);
+\end{tikzpicture}%
+}
+\caption{Architecture of \auto\ (v0.2.0). Diverse biological data tables with covariates and offsets flow through a zero-dependency C++17 OpenMP pipeline combining exact multivariate Laplace marginalisation, automatic spiked-eigenvalue confounder removal, single-pass Fisher-calibrated $L_0$ precision selection with strictly positive-definite MLE refitting, Laplace-augmented debiased partial-correlation CIs, and subject-disjoint Universal Inference.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Comparison of \auto\ v0.2.0 against major undirected graphical model packages across biological and machine learning domains.}
+\label{tab:unification}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Capability} & \textbf{\auto} & \textbf{\pkg{PLNnetwork}} & \textbf{\pkg{SpiecEasi}} & \textbf{\pkg{huge}} & \textbf{\pkg{BDgraph}} & \textbf{\pkg{corpcor}} \\
+\midrule
+Native PLN / ZIPLN count likelihood & Yes (Laplace) & PLN (Var.) & CLR proxy & Gaussian & Gaussian/Cop. & Gaussian \\
+Binary (Ising) \& Poisson graphs & Yes & No & No & No & Limited & No \\
+Covariates $\bm{X}$ \& offsets $\bm{O}$ & Native & Native & Manual & Manual & Manual & Manual \\
+Tuning-free single-pass $L_0$ & \textbf{Yes} & $\lambda$ grid & $\lambda$+StARS & $\lambda$+StARS/EBIC & MCMC & Analytic $\lambda$ \\
+Automatic latent confounder removal & \textbf{Yes} & Separate PCA & No & No & No & No \\
+Exact SPD constrained MLE refit & \textbf{Yes} & $\ell_1$-shrunk & Optional & Optional & Posterior & Dense \\
+Debiased partial-cor.\ 95\% CIs & \textbf{Yes} & No & No & No & Credible & No \\
+Subject-disjoint Universal Inf. & \textbf{Yes} & No & No & No & No & No \\
+OpenMP C++17 parallel engine & \textbf{Yes} & C++ (NLopt) & R/C & C & C++ & R \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

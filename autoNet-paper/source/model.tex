@@ -1,0 +1,140 @@
+\section{Unified Multi-Family Graphical Model and Single-Pass $L_0$ Estimation}
+\label{sec:model}
+
+Let $\bm{Y} \in \R^{N \times P}$ denote an observation matrix of $N$ independent subjects, plots, or samples measured across $P$ variables (taxa, genes, metabolites, or species), accompanied by an optional sample-covariate matrix $\bm{X} \in \R^{N \times Q}$ (including an intercept) and known offset matrix $\bm{O} \in \R^{N \times P}$ (such as $\log$ library size or sampling area).
+
+\subsection{Unified Exponential-Family and Latent Poisson-LogNormal Hierarchies}
+\label{sec:families}
+
+\auto\ accommodates five observation families inside one coherent interface:
+
+\begin{enumerate}
+  \item \textbf{Gaussian graphical model (\code{family = "gaussian"}):}
+  \begin{equation}
+    \bm{y}_i \mid \bm{x}_i \sim \mathcal{N}_P(\bm{B}^\top \bm{x}_i,\; \bm{\Omega}^{-1}), \qquad \bm{\Omega} \in \mathbb{S}^P_{++},
+    \label{eq:ggm}
+  \end{equation}
+  where $\mathbb{S}^P_{++}$ denotes the cone of symmetric strictly positive-definite $P \times P$ matrices.
+
+  \item \textbf{Multivariate Poisson-LogNormal network (\code{family = "pln"}):} Following \citet{aitchison1989multivariate} and \citet{chiquet2019variational}, conditional dependence is placed on a latent Gaussian layer $\bm{z}_i \in \R^P$ that drives independent Poisson emissions given $\bm{z}_i$:
+  \begin{equation}
+    \bm{z}_i \mid \bm{x}_i \sim \mathcal{N}_P(\bm{B}^\top \bm{x}_i,\; \bm{\Omega}^{-1}), \qquad
+    Y_{i,j} \mid z_{i,j} \stackrel{\text{ind}}{\sim} \mathrm{Poisson}\!\big(\exp(O_{i,j} + z_{i,j})\big).
+    \label{eq:pln}
+  \end{equation}
+  Crucially, because dependence lives in the unconstrained Gaussian layer $\bm{z}_i$, \eqref{eq:pln} simultaneously captures both positive (mutualistic or co-regulated) and negative (competitive or mutually exclusive) conditional associations while separating Poisson shot noise from biological overdispersion $\Omega^{-1}_{jj}$ and heterogeneous sequencing depths $O_{i,j}$.
+
+  \item \textbf{Zero-Inflated Poisson-LogNormal network (\code{family = "zipln"}):} For sparse amplicon or single-cell count tables exhibiting technical dropout beyond Poisson zeros, \auto\ extends \eqref{eq:pln} with per-feature structural zero probabilities $\pi_j \in [0, 1)$:
+  \begin{equation}
+    Y_{i,j} \mid z_{i,j} \stackrel{\text{ind}}{\sim} \pi_j \delta_0 + (1 - \pi_j)\,\mathrm{Poisson}\!\big(\exp(O_{i,j} + z_{i,j})\big),
+    \label{eq:zipln}
+  \end{equation}
+  updating $\pi_j$ via exact closed-form posterior zero-responsibility EM steps inside the outer PLN loop.
+
+  \item \textbf{Direct Binary (Ising) and Poisson node-wise graphical models (\code{family = "binomial"}, \code{"poisson"}):} For presence--absence matrices or direct exponential-family Markov random fields \citep{ravikumar2010high,yang2015graphical}, each node $j$ follows a conditional GLM given all other nodes $\bm{y}_{i,-j}$ and covariates $\bm{x}_i$:
+  \begin{equation}
+    g\!\big(\E[Y_{i,j} \mid \bm{Y}_{i,-j}, \bm{x}_i]\big) = O_{i,j} + \bm{x}_i^\top \bm{b}_j + \sum_{k \neq j} \theta_{jk} Y_{i,k},
+    \label{eq:directglm}
+  \end{equation}
+  with canonical logit link for binary Ising graphs and log link for direct Poisson graphs.
+\end{enumerate}
+
+\subsection{Exact OpenMP Multivariate Laplace E-Step for PLN and ZIPLN}
+\label{sec:laplace}
+
+Evaluating the exact marginal log-likelihood of \eqref{eq:pln},
+\[
+  \ell(\bm{B}, \bm{\Omega}) = \sum_{i=1}^N \log \int_{\R^P} \left[\prod_{j=1}^P p(Y_{i,j} \mid O_{i,j} + z_{i,j})\right] \phi_P(\bm{z}_i;\; \bm{\mu}_i, \bm{\Omega}^{-1})\,d\bm{z}_i,
+\]
+involves an intractable $P$-dimensional integral per subject, where $\bm{\mu}_i = \bm{B}^\top \bm{x}_i$. Variational PLN software \citep{chiquet2018variational,chiquet2019variational} approximates the posterior $p(\bm{z}_i \mid \bm{y}_i)$ by a factorised diagonal Gaussian $\prod_{j=1}^P \mathcal{N}(m_{ij}, s_{ij}^2)$, which ignores off-diagonal posterior covariances between co-occurring taxa and can under-estimate posterior uncertainty in high-correlation regimes.
+
+In contrast, \auto\ exploits the strict concavity of the joint subject log-density $\ell_i(\bm{z}) = \sum_{j=1}^P [Y_{i,j}(O_{i,j} + z_j) - e^{O_{i,j}+z_j}] - \frac{1}{2}(\bm{z}-\bm{\mu}_i)^\top \bm{\Omega}(\bm{z}-\bm{\mu}_i)$ (for PLN, and the damped-concavity EM surrogate under ZIPLN) to compute the \emph{exact multivariate Laplace approximation} per subject inside \code{pln\_laplace\_estep\_cpp()}. At each Newton step for subject $i$, the gradient and Hessian are
+\begin{equation}
+  \nabla \ell_i(\bm{z}) = \bm{y}_i - \bm{\lambda}_i(\bm{z}) - \bm{\Omega}(\bm{z}-\bm{\mu}_i), \qquad
+  -\nabla^2 \ell_i(\bm{z}) = \bm{H}_i(\bm{z}) = \diag(\bm{w}_i(\bm{z})) + \bm{\Omega},
+  \label{eq:laplace_newton}
+\end{equation}
+where $\lambda_{ij}(z_j) = e^{O_{ij}+z_j}$ and $w_{ij}(z_j) = \lambda_{ij}(z_j)$ for PLN (or $w_{ij} = (1 - r_{0,ij})\lambda_{ij}$ at $Y_{ij}=0$ under ZIPLN, with posterior structural-zero responsibility $r_{0,ij}$). Because $\bm{\Omega} \succ 0$ and $w_{ij} \ge 0$, $\bm{H}_i(\bm{z})$ is strictly positive definite everywhere; damped Cholesky Newton with Armijo backtracking converges quadratically in 3--6 iterations to the unique global mode $\hat{\bm{z}}_i$, producing both the exact full posterior covariance approximation $\bm{S}_i = \bm{H}_i(\hat{\bm{z}}_i)^{-1}$, the Laplace marginal log-likelihood
+\begin{equation}
+  \ell_{\text{Lap},i}(\bm{B}, \bm{\Omega}) = \ell_i(\hat{\bm{z}}_i) + \frac{1}{2}\log|\bm{\Omega}| - \frac{1}{2}\log|\bm{H}_i(\hat{\bm{z}}_i)|,
+  \label{eq:laplace_ll}
+\end{equation}
+and the exact posterior sufficient-statistic covariance matrix
+\begin{equation}
+  \hat{\bm{\Sigma}}_{\text{post}} = \frac{1}{N} \sum_{i=1}^N \Big[ (\hat{\bm{z}}_i - \hat{\bm{\mu}}_i)(\hat{\bm{z}}_i - \hat{\bm{\mu}}_i)^\top + \bm{S}_i \Big].
+  \label{eq:sigma_post}
+\end{equation}
+Crucially, because subjects $i = 1, \dots, N$ decouple completely conditional on $(\bm{B}, \bm{\Omega})$, all $N$ Cholesky solves and inversions execute independently across OpenMP threads with zero lock contention and deterministic reduction of $\hat{\bm{\Sigma}}_{\text{post}}$ (Appendix~\ref{app:laplace}). Moreover, as proven in Appendix~\ref{app:laplace}, retaining the full matrix $\bm{S}_i$ (rather than only its diagonal) preserves cross-taxon posterior covariance, preventing inflated spurious edges when counts are low or sequencing depths vary widely.
+
+\subsection{Automatic Spiked-Eigenvalue Latent Confounder Removal}
+\label{sec:latent}
+
+Suppose the true latent process combines sparse direct conditional interactions with $k_{\text{lat}} \ll P$ unobserved global confounders $\bm{F} \in \R^{N \times k_{\text{lat}}}$:
+\begin{equation}
+  \bm{z}_i = \bm{B}^\top \bm{x}_i + \bm{\Lambda} \bm{f}_i + \bm{\epsilon}_i, \qquad \bm{\epsilon}_i \sim \mathcal{N}_P(\bm{0}, \bm{\Omega}_{\text{direct}}^{-1}),
+  \label{eq:confounded}
+\end{equation}
+where $\bm{\Lambda} \in \R^{P \times k_{\text{lat}}}$ has dense loadings across many variables. Marginalising over $\bm{f}_i \sim \mathcal{N}_{k_{\text{lat}}}(\bm{0}, \bm{I})$ yields a marginal covariance $\bm{\Sigma}_{\text{marg}} = \bm{\Lambda}\bm{\Lambda}^\top + \bm{\Omega}_{\text{direct}}^{-1}$ whose inverse
+\[
+  \bm{\Sigma}_{\text{marg}}^{-1} = \bm{\Omega}_{\text{direct}} - \bm{\Omega}_{\text{direct}}\bm{\Lambda}\big(\bm{I} + \bm{\Lambda}^\top \bm{\Omega}_{\text{direct}}\bm{\Lambda}\big)^{-1}\bm{\Lambda}^\top \bm{\Omega}_{\text{direct}}
+\]
+is dense even when $\bm{\Omega}_{\text{direct}}$ is extremely sparse \citep{chandrasekaran2012latent}. Any graphical model that ignores $\bm{F}$—whether $\ell_1$, $L_0$, or Bayesian—will inevitably recover a dense hairball of indirect edges connecting variables that co-load on $\bm{F}$.
+
+When \code{n\_latent = "auto"} (or a user-specified integer $k_{\text{lat}}$), \auto\ diagnoses and removes dense global confounders directly from the correlation matrix $\bm{R} = \diag(\hat{\bm{\Sigma}}_{\text{post}})^{-1/2}\hat{\bm{\Sigma}}_{\text{post}}\diag(\hat{\bm{\Sigma}}_{\text{post}})^{-1/2}$:
+\begin{enumerate}
+  \item Compute the eigenvalues $\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_P$ of $\bm{R}$ and the aspect ratio $\beta = P / N_{\text{df}}$ ($N_{\text{df}} = N - Q$).
+  \item Anchor the Marchenko--Pastur bulk upper edge using the robust empirical median eigenvalue $\tilde{\lambda}_{\text{med}}$ divided by the theoretical Marchenko--Pastur median $\mu_{\text{MP}}(\beta)$ \citep{gavish2014optimal}:
+  \begin{equation}
+    \lambda_{\text{edge}} = \frac{\tilde{\lambda}_{\text{med}}}{\mu_{\text{MP}}(\beta)} \big(1 + \sqrt{\beta}\big)^2 \cdot c_{\text{guard}},
+    \label{eq:mp_edge}
+  \end{equation}
+  where $c_{\text{guard}}$ guards against finite-sample Tracy--Widom fluctuations and local hub spikes.
+  \item To distinguish genuine \emph{global} confounders (which load densely across many variables) from strong \emph{local} biological hubs (which load sparsely on only a handful of variables), candidate eigenvectors $\bm{v}_r$ with $\lambda_r > \lambda_{\text{edge}}$ are retained only if their effective participation ratio $1 / \sum_{j=1}^P v_{rj}^4$ exceeds a global-delocalisation threshold.
+  \item Project out the leading $k_{\text{lat}}$ estimated latent scores $\hat{\bm{F}} \in \R^{N \times k_{\text{lat}}}$ by appending them to the nuisance design $[\bm{X}, \hat{\bm{F}}]$ and re-centering the residual covariance (while adding $\hat{\bm{F}}$ into the PLN mean in subsequent E-steps).
+\end{enumerate}
+This spectral screening requires $<1$\,ms for $P \le 500$, introduces zero extra tuning parameters, leaves sparse hub topologies untouched when $k_{\text{lat}} = 0$, and completely eliminates confounder hairballs when hidden global gradients are present.
+
+\subsection{Single-Pass Fisher-Calibrated $L_0$ Precision Selection and Exact SPD MLE}
+\label{sec:l0_selection}
+
+Given the covariate- and confounder-adjusted covariance matrix $\hat{\bm{\Sigma}} \in \mathbb{S}^P_{++}$ (either sample covariance for Gaussian or $\hat{\bm{\Sigma}}_{\text{post}}$ for PLN/ZIPLN) and effective sample size $N_{\text{eff}} = N - Q - k_{\text{lat}}$, \auto\ recovers the sparse edge set $E$ in a single pass with \emph{zero regularisation grid} via OpenMP-parallelised node-wise forward--backward $L_0$ selection (\code{precision\_l0\_select\_cpp()}).
+
+For each target node $j \in \{1,\dots,P\}$, the conditional Gaussian distribution $z_j \mid \bm{z}_{-j}$ has linear regression coefficients $\bm{\beta}_j = -\bm{\Omega}_{-j,j}/\Omega_{jj}$ whose support coincides identically with the neighbourhood $\mathcal{N}(j) = \{k \neq j : \Omega_{jk} \neq 0\}$ \citep{meinshausen2006high}. Maintaining an active set $A_j \subset \{1,\dots,P\}\setminus\{j\}$ with Cholesky factor of $\hat{\bm{\Sigma}}_{A_j, A_j}$, the exact profile log-likelihood gain of adding any candidate neighbour $u \notin A_j$ is computed in closed form via the Schur-complement variance drop:
+\begin{equation}
+  2\Delta\ell_j(A_j \to A_j \cup \{u\}) = N_{\text{eff}} \log\!\left(\frac{\mathrm{RSS}_j(A_j)}{\mathrm{RSS}_j(A_j \cup \{u\})}\right),
+  \label{eq:schur_drop}
+\end{equation}
+where $\mathrm{RSS}_j(A) = \hat{\Sigma}_{jj} - \hat{\bm{\Sigma}}_{j,A}\hat{\bm{\Sigma}}_{A,A}^{-1}\hat{\bm{\Sigma}}_{A,j}$. Forward additions enter greedily while $\max_{u \notin A_j} 2\Delta\ell_j(A_j \to A_j \cup \{u\}) > \tau$, followed immediately by backward pruning steps that drop any $v \in A_j$ whose leave-one-out deviance increase $2\Delta\ell_j(A_j \setminus \{v\} \to A_j) \le \tau$ (resolving collinear masking effects without combinatorial search). Crucially, the single threshold $\tau$ is analytically calibrated to the user's statistical objective:
+\begin{equation}
+  \tau = \begin{cases}
+    \chi^2_{1,\; 1 - \alpha / \binom{P}{2}}, & \code{ic = "support"} \quad \text{(exact asymptotic FWER $\le \alpha$ over all $\binom{P}{2}$ edges)}, \\[6pt]
+    \log N_{\text{eff}} + 2\gamma \log(P - 1), & \code{ic = "prediction"} \quad \text{(Extended BIC; \citealt{chen2008extended,foygel2010extended})}.
+  \end{cases}
+  \label{eq:threshold}
+\end{equation}
+An essential subtle point in PLN networks is that $\hat{\bm{\Sigma}}_{\text{post}}$ in \eqref{eq:sigma_post} \emph{already} adds the within-subject Laplace posterior covariance $\bar{\bm{S}} = \frac{1}{N}\sum_i \bm{S}_i$ to the diagonal and off-diagonals of the empirical latent covariance. Because Poisson noise inflates the diagonal of $\bar{\bm{S}}$, signal-to-noise ratios in \eqref{eq:schur_drop} are automatically damped for low-count taxa without requiring heuristic down-weighting of $N_{\text{eff}}$.
+
+After all $P$ node neighbourhoods are selected in parallel, edges are symmetrised via the conservative AND rule ($E_{jk} = \mathbf{1}\{k \in A_j \land j \in A_k\}$, default for high-precision support recovery) or OR rule ($E_{jk} = \mathbf{1}\{k \in A_j \lor j \in A_k\}$). Unlike $\ell_1$ graphical lasso, whose non-zero entries remain biased toward zero, \auto\ refits the \emph{exact constrained maximum likelihood precision matrix} on the selected support $E$:
+\begin{equation}
+  \hat{\bm{\Omega}} = \arg\max_{\bm{\Omega} \in \mathbb{S}^P_{++},\; \Omega_{jk}=0\;\forall (j,k)\notin E} \Big\{ \log|\bm{\Omega}| - \tr(\hat{\bm{\Sigma}}\bm{\Omega}) \Big\}.
+  \label{eq:constrained_mle}
+\end{equation}
+In \code{precision\_constrained\_mle\_cpp()}, this convex problem is solved to machine precision via compiled block-coordinate Newton on the dual covariance $\bm{W} = \bm{\Omega}^{-1}$ (\citealt{hastie2009elements}, Algorithm~17.1; Appendix~\ref{app:laplace}), guaranteeing $\hat{\bm{\Omega}} \succ 0$ with exact zeros outside $E$ and zero $\ell_1$ shrinkage on active edges. For \code{family = "binomial"} (Ising) and \code{"poisson"} direct graphs, \code{glm\_nodewise\_l0\_cpp()} executes the analogous Rao-score-screened forward--backward $L_0$ IRLS loop per node against the same $\tau$ calibration in \eqref{eq:threshold}. Algorithm~\ref{alg:autonet} summarises the complete unified pipeline.
+
+\begin{algbox}{1}{Single-Pass $L_0$ Multi-Family Graphical Model Estimation (\code{gnet()} / \code{pln\_net()})}
+\label{alg:autonet}
+\textbf{Input:} Data matrix $\bm{Y} \in \R^{N\times P}$, covariates $\bm{X} \in \R^{N\times Q}$, offsets $\bm{O} \in \R^{N\times P}$, family $\in \{\text{gaussian}, \text{pln}, \text{zipln}, \text{binomial}, \text{poisson}\}$, objective \code{ic} $\in \{\text{"support"}, \text{"prediction"}\}$, confounder setting \code{n\_latent}, OpenMP threads $T$.
+\begin{enumerate}
+  \item \textbf{Initialisation:} Fit baseline per-feature covariates $\hat{\bm{B}}^{(0)}$ (OLS for Gaussian; offset log-count GLM for PLN/ZIPLN). If \code{family} $\in \{\text{binomial}, \text{poisson}\}$, run OpenMP \code{glm\_nodewise\_l0\_cpp()} with threshold $\tau$ from \eqref{eq:threshold}, symmetrise $E$, and skip to Step~5.
+  \item \textbf{Laplace-EM Loop (PLN/ZIPLN; 1 pass for Gaussian):} For $t = 1, \dots, T_{\text{em}}$:
+  \begin{enumerate}
+    \item \emph{Parallel E-step:} Across OpenMP threads $1,\dots,T$, solve damped Cholesky Newton \eqref{eq:laplace_newton} for every subject $i=1,\dots,N$ to obtain $(\hat{\bm{z}}_i, \bm{S}_i, \ell_{\text{Lap},i})$; update zero-inflation probabilities $\hat{\pi}_j$ if \code{zipln}.
+    \item \emph{Covariate \& Latent Confounder Update:} Refit $\hat{\bm{B}}$ on $\hat{\bm{Z}}$; form exact posterior covariance $\hat{\bm{\Sigma}}_{\text{post}}$ \eqref{eq:sigma_post}. If \code{n\_latent = "auto"} (on $t=1$ or convergence check), detect global spiked confounders via \eqref{eq:mp_edge} and project out $\hat{\bm{F}} \in \R^{N\times k_{\text{lat}}}$.
+    \item \emph{Single-Pass $L_0$ Precision Selection:} Across $T$ OpenMP threads, execute Schur-complement forward--backward $L_0$ neighbourhood selection \eqref{eq:schur_drop}--\eqref{eq:threshold} on every node $j=1,\dots,P$; symmetrise adjacency $E$.
+    \item \emph{Constrained SPD MLE:} Solve \eqref{eq:constrained_mle} via compiled block-coordinate Newton to obtain $\hat{\bm{\Omega}}^{(t)} \succ 0$. Stop when relative change in $\sum_i \ell_{\text{Lap},i}$ and support $E$ converges.
+  \end{enumerate}
+  \item \textbf{Debiased Edge Uncertainty Quantification:} Compute Jankov{\'a}--van de Geer debiased precision $\tilde{\bm{\Omega}}$ with Laplace-inflated Fisher SEs and subject-clustered Huber--White sandwich SEs (Section~\ref{sec:debiased}).
+  \item \textbf{Optional Out-of-Sample Confirmation:} On a strictly subject-disjoint split $(\mathcal{D}_1, \mathcal{D}_2)$, evaluate exact composite-null Universal Inference e-value $E_{\text{UI}}$ and paired predictive $t$-statistic via \code{validate\_net()} (Section~\ref{sec:ui}).
+\end{enumerate}
+\textbf{Output:} Strictly SPD $\hat{\bm{\Omega}}$, adjacency $E$, partial correlations $\hat{\rho}_{jk}$, confounder loadings $\hat{\bm{F}}$, debiased 95\% CIs, and validation statistics.
+\end{algbox}

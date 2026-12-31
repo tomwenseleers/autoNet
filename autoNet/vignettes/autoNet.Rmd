@@ -1,0 +1,53 @@
+---
+title: "Getting Started with autoNet"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with autoNet}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5)
+```
+
+`autoNet` estimates sparse undirected graphical models across **Gaussian**,
+**multivariate Poisson-LogNormal (PLN)**, **Zero-Inflated PLN (ZIPLN)**,
+**Binomial (Ising)**, and **Poisson** count datasets without slow StARS
+stability-selection loops or cross-validation penalty grids.
+
+## 1. Multivariate Poisson-LogNormal (PLN) Network with Offsets & Confounders
+
+```{r fit-pln}
+library(autoNet)
+
+sim <- sim_net(
+  N = 240L, P = 25L, family = "pln", graph = "hub",
+  edge_strength = 0.44, Q = 2L, lib_size_sd = 0.5, seed = 42L
+)
+
+sp  <- split_net_data(sim$Y, X = sim$X, frac_train = 0.72, seed = 42L)
+fit <- pln_net(sp$train$Y, X = sp$train$X, offset = "log_total",
+               ic = "support", ncores = 2L)
+print(fit)
+```
+
+## 2. Debiased Partial-Correlation 95% Confidence Intervals
+
+```{r confint}
+ci <- confint(fit, parm = "pcor", type = "sandwich", edges_only = TRUE)
+head(ci[order(abs(ci$estimate_debiased), decreasing = TRUE), ], 6)
+```
+
+## 3. Subject-Disjoint Out-of-Sample Network Validation
+
+```{r validate}
+validate_net(fit, sp$val, train_data = sp$train, null_mode = "train_refit", ncores = 2L)
+validate_net(fit, sp$val, null_mode = "refit", ncores = 2L)
+```
+
+## 4. Network Visualisation
+
+```{r plot-net, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plot(fit, type = "pcor", top_nodes = 25L)
+```
