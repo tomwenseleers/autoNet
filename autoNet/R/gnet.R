@@ -68,7 +68,10 @@ gnet <- function(Y,
   family <- match.arg(family)
   ic <- match.arg(ic)
   sym_rule <- match.arg(sym_rule)
+  if (is.null(ncores)) ncores <- .hpc_available_cores()
   ncores <- max(1L, as.integer(ncores))
+  .prev_thr <- .hpc_with_threads(blas = .hpc_blas_cap(ncores), openmp = ncores)
+  on.exit(.hpc_restore_threads(.prev_thr), add = TRUE)
 
   Y_mat <- as.matrix(Y)
   storage.mode(Y_mat) <- "double"

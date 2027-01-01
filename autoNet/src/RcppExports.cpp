@@ -10,6 +10,18 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// hpc_threads_cpp
+Rcpp::List hpc_threads_cpp(int blas, int openmp);
+RcppExport SEXP _autoNet_hpc_threads_cpp(SEXP blasSEXP, SEXP openmpSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type blas(blasSEXP);
+    Rcpp::traits::input_parameter< int >::type openmp(openmpSEXP);
+    rcpp_result_gen = Rcpp::wrap(hpc_threads_cpp(blas, openmp));
+    return rcpp_result_gen;
+END_RCPP
+}
 // pln_laplace_estep_cpp
 List pln_laplace_estep_cpp(NumericMatrix Y, NumericMatrix O_mat, NumericMatrix Mu, NumericMatrix Omega, NumericMatrix Z_init, NumericVector zi_prob, int max_newton, double tol, int ncores);
 RcppExport SEXP _autoNet_pln_laplace_estep_cpp(SEXP YSEXP, SEXP O_matSEXP, SEXP MuSEXP, SEXP OmegaSEXP, SEXP Z_initSEXP, SEXP zi_probSEXP, SEXP max_newtonSEXP, SEXP tolSEXP, SEXP ncoresSEXP) {
@@ -95,6 +107,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_autoNet_hpc_threads_cpp", (DL_FUNC) &_autoNet_hpc_threads_cpp, 2},
     {"_autoNet_pln_laplace_estep_cpp", (DL_FUNC) &_autoNet_pln_laplace_estep_cpp, 9},
     {"_autoNet_precision_l0_select_cpp", (DL_FUNC) &_autoNet_precision_l0_select_cpp, 7},
     {"_autoNet_precision_constrained_mle_cpp", (DL_FUNC) &_autoNet_precision_constrained_mle_cpp, 5},
