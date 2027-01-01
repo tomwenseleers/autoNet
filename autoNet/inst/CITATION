@@ -1,0 +1,19 @@
+citHeader("To cite autoNet in publications, please cite the R package and/or the accompanying preliminary manuscript draft:")
+
+bibentry(
+  bibtype = "Manual",
+  title   = paste(meta$Package, meta$Title, sep = ": "),
+  author  = person("Tom", "Wenseleers"),
+  year    = "2027",
+  note    = paste("R package version", meta$Version),
+  url     = "https://tomwenseleers.github.io/autoNet/"
+)
+
+bibentry(
+  bibtype      = "Misc",
+  title        = "autoNet: Single-Pass L0 Sparse Exponential-Family and Poisson-LogNormal Graphical Models with Latent Confounder Adjustment and Debiased Inference",
+  author       = person("Tom", "Wenseleers"),
+  year         = "2027",
+  howpublished = "Preliminary manuscript draft, KU Leuven",
+  url          = "https://github.com/tomwenseleers/autoNet/blob/main/autoNet-paper/autoNet.pdf"
+)

@@ -64,6 +64,40 @@ ci <- confint(fit, parm = "pcor", se_type = "sandwich", edges_only = TRUE)
 
 ---
 
+## Citation
+
+To cite **autoNet** in publications, please use the software citation and/or the accompanying preliminary manuscript draft (also available via `citation("autoNet")` in R and on the [Authors and Citation](https://tomwenseleers.github.io/autoNet/authors.html#citation) page):
+
+**Author(s):** Tom Wenseleers (KU Leuven)
+
+**R package:**
+
+> Wenseleers T (2027). *autoNet: Fast Sparse Exponential-Family and Poisson-LogNormal Graphical Models*. R package version 0.2.0, <https://tomwenseleers.github.io/autoNet/>.
+
+```bibtex
+@Manual{autonet_pkg,
+  title  = {autoNet: Fast Sparse Exponential-Family and Poisson-LogNormal Graphical Models},
+  author = {Tom Wenseleers},
+  year   = {2027},
+  note   = {R package version 0.2.0},
+  url    = {https://tomwenseleers.github.io/autoNet/}
+}
+```
+
+**Preliminary manuscript draft (tentative title):**
+
+> Wenseleers T (2027). *autoNet: Single-Pass L0 Sparse Exponential-Family and Poisson-LogNormal Graphical Models with Latent Confounder Adjustment and Debiased Inference*. Preliminary manuscript draft, KU Leuven. Available at <https://github.com/tomwenseleers/autoNet/blob/main/autoNet-paper/autoNet.pdf>.
+
+```bibtex
+@Misc{autonet_paper,
+  title        = {autoNet: Single-Pass L0 Sparse Exponential-Family and Poisson-LogNormal Graphical Models with Latent Confounder Adjustment and Debiased Inference},
+  author       = {Tom Wenseleers},
+  year         = {2027},
+  howpublished = {Preliminary manuscript draft, KU Leuven},
+  url          = {https://github.com/tomwenseleers/autoNet/blob/main/autoNet-paper/autoNet.pdf}
+}
+```
+
 ## Acknowledgements
 
 Antigravity (Google Gemini 4 Neon) and OpenAI Codex (GPT-6.3 Astra) were used to optimise and refactor code and help draft the documentation. The key ideas and methodological decisions are the author's own, and the author takes full responsibility for the work presented here.
